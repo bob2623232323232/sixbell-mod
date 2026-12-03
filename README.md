@@ -1,0 +1,41 @@
+# Sixbell Studios
+
+Client-side Fabric mod: one panel (RIGHT SHIFT) with money / combo / team / auction trackers,
+a 3D armor-trim preview, Discord bot + chat bridge, players, voice chat info and training.
+
+## What's new in 1.1.3 (and 1.1.2, 1.1.1)
+- **No /bal? It stops.** If a server says "unknown command" for `/bal` (or never answers it 3 times in a row), the balance
+  and teammate trackers stop sending commands and the money HUD hides. The state resets when you join another server, and
+  the **R** button on Overview / Team tries again.
+- **Bank helper removed for now** (menu, settings page and hooks). `BankHelper.java` is still in the source; call
+  `BankHelper.register()` and `BankHelper.tick(mc)` from `EssCodesClient` to bring it back.
+- **All icons redrawn**: tab icons (swords for Combo, bar chart for Overview, target for Training, ...), a new mod icon (an orange "S", no bell),
+  and the swords on the Combo card. The sidebar keeps its round logo (no bell).
+- **Settings > Tabs**: switch any tab on or off (Settings itself always stays on). Number-key shortcuts, the dock, the wheel and the tab row all follow it.
+- **Training**: three new pages. *Track* (keep the cursor on a moving dot for 20s), *Memory* (repeat a growing number sequence on the keys 1-9) and *Burst* (10 second click test).
+- Balance settings page now only has the Goal and the Track balance switch (command, regex, interval and hide-reply boxes removed; defaults are used).
+- Fixes: other players' chat lines containing `$` are no longer read as your balance; a combo timeout of 0 no longer breaks the bar.
+
+## What's new in 1.1.0
+- **Money HUD can be turned off**: Settings > Trackers > "Show the money HUD" (also pop-ups and HUD corner).
+- **Trim combos**: Trims tab > *Editing* row (Helmet / Chest / Legs / Boots / All). Each piece gets its own armor, pattern
+  (Vex and all 18 patterns) and material. Copy gives the `/give` for the piece you are editing.
+- **3D head** in the top-right of the panel (live player model, turns towards your cursor).
+- **Bank helper reworked**: panel sits beside the chest (no more covering the bank at big GUI scales), the bank is
+  recognised by its contents even if the title isn't "bank", bags are matched by name or item id (comma separated),
+  and new **Wool / Anvil / Bag** buttons let you click the slot or bag once to teach it.
+
+## Building
+`gradle build` (Java 21). The jar is `build/libs/sixbell-studios-<version>.jar`.
+
+## Minecraft versions
+This source is written against **Minecraft 1.21.11** (Fabric, intermediary names). Other versions need their own build:
+- 1.21.5 - 1.21.8: GUI input and key-binding categories use the older signatures (changed in 1.21.9).
+- 26.1+: Minecraft is unobfuscated, so the whole source must move from intermediary names to Mojang names
+  and the build to the new Loom plugin.
+Publish each build with only the game version it was compiled for.
+
+## Publishing to Modrinth
+1. Create the project on modrinth.com (Mod, Fabric, client-side, MIT).
+2. GitHub repo > Settings: secret `MODRINTH_TOKEN`, variable `MODRINTH_ID`.
+3. Actions > *publish-modrinth* > Run workflow (or publish a GitHub release).

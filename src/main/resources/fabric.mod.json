@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "esscodes",
+  "version": "${version}",
+  "name": "Sixbell Studios",
+  "description": "Sixbell Studios: one panel with money, combo, team and auction-house trackers, armor trim preview, Discord bot and chat bridge, players, voice chat and training.",
+  "authors": [
+    "Sixbell Studios"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.esscodes.EssCodesClient",
+      "dev.packtoggles.PackTogglesClient"
+    ]
+  },
+  "mixins": [
+    "esscodes.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "icon": "assets/esscodes/icon.png"
+}
