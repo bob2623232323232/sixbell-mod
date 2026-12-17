@@ -54,9 +54,9 @@ public class ToggleScreen extends class_437 {
     /** Which bitmap in ICONS each tab uses. */
     private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 11, 6};
     private static final String[] INTENSITY = {"Low", "Medium", "High"};
-    private static final String[] SET_CHIPS = {"Layout", "Theme", "Display", "Trackers", "Market", "Team", "Tabs"};
-    /** Page id behind each settings chip (id 3 was the removed Colors page, so ids 4-7 are unchanged). */
-    private static final int[] SET_CHIP_ID = {0, 1, 2, 4, 5, 6, 7};
+    private static final String[] SET_CHIPS = {"Layout", "Theme", "Custom", "Display", "Money", "Trackers", "Team", "Tabs"};
+    /** Page id behind each settings chip (id 3 was the removed Colors page, id 8 is the custom theme editor). */
+    private static final int[] SET_CHIP_ID = {0, 1, 8, 2, 4, 5, 6, 7};
     private static final String[] SPEED = {"Slow", "Normal", "Fast"};
     private static final float[] SPEED_MUL = {0.6f, 1f, 1.5f};
     private static final String[] STYLE = {"Solid", "Soft", "Glass"};
@@ -877,15 +877,17 @@ public class ToggleScreen extends class_437 {
     // ---- goal tab ----
     private static int goalPage = 0;
     private static String goalName = "", goalTarget = "";
+    /** New goals follow your money (true) or are a counter you change by hand (false). */
+    private static boolean goalMoney = true;
     private class_342 goalNameBox, goalTargetBox;
     private final List<Goals.Goal> goalRows = new ArrayList<>();
 
-    private int goalRowsPerPage() { return Math.max(1, (bottom - top - 52) / 20); }
+    private int goalRowsPerPage() { return Math.max(1, (bottom - top - 66) / 20); }
 
     private void addGoal() {
-        if (Goals.add(goalName, goalTarget)) {
+        if (Goals.add(goalName, goalTarget, goalMoney)) {
             goalName = ""; goalTarget = "";
-            status = class_2561.method_43470("Goal added");
+            status = class_2561.method_43470(goalMoney ? "Goal added: it follows your balance" : "Goal added");
             method_25426();
         } else {
             status = class_2561.method_43470("Type a name for the goal first");
@@ -897,9 +899,12 @@ public class ToggleScreen extends class_437 {
         goalRows.addAll(Goals.all());
         int rows = goalRowsPerPage(), pages = Math.max(1, (goalRows.size() + rows - 1) / rows);
         goalPage = clampi(goalPage, 0, pages - 1);
-        int tw = 70, aw = 40, nw = Math.max(80, cw - 24 - tw - aw - 8);
+        int tw = 70, aw = 40, mw = 46, nw = Math.max(70, cw - 24 - tw - aw - mw - 12);
         goalNameBox = makeBox(cx + 12, top + 24, nw, goalName, s -> goalName = s, false);
+        goalNameBox.method_47404(class_2561.method_43470("Goal name"));
         goalTargetBox = makeBox(cx + 12 + nw + 4, top + 24, tw, goalTarget, s -> goalTarget = s, false);
+        goalTargetBox.method_47404(class_2561.method_43470("5m, 250k"));
+        hit("gmoney", cx + 12 + nw + 4 + tw + 4, top + 24, mw, 18, () -> goalMoney = !goalMoney);
         hit("gadd", cx + cw - 12 - aw, top + 24, aw, 18, this::addGoal);
         hit("gprev", cx + cw - 46, top + 4, 18, 16, () -> { goalPage = (goalPage + pages - 1) % pages; method_25426(); });
         hit("gnext", cx + cw - 24, top + 4, 18, 16, () -> { goalPage = (goalPage + 1) % pages; method_25426(); });
@@ -909,9 +914,12 @@ public class ToggleScreen extends class_437 {
             Goals.Goal gl = goalRows.get(idx);
             int ry = top + 50 + i * 20, rx = cx + cw - 12;
             hit("gx" + i, rx - 16, ry + 1, 16, 16, () -> { Goals.remove(gl); method_25426(); });
-            hit("gt" + i, rx - 44, ry + 1, 26, 16, () -> Goals.bump(gl, 10));
-            hit("gp" + i, rx - 64, ry + 1, 18, 16, () -> Goals.bump(gl, 1));
-            hit("gm" + i, rx - 84, ry + 1, 18, 16, () -> Goals.bump(gl, -1));
+            hit("gk" + i, rx - 36, ry + 1, 16, 16, () -> { Goals.toggleMoney(gl); method_25426(); });
+            if (!gl.money) {
+                hit("gt" + i, rx - 66, ry + 1, 26, 16, () -> Goals.bump(gl, 10));
+                hit("gp" + i, rx - 88, ry + 1, 18, 16, () -> Goals.bump(gl, 1));
+                hit("gm" + i, rx - 110, ry + 1, 18, 16, () -> Goals.bump(gl, -1));
+            }
         }
     }
 
@@ -924,27 +932,33 @@ public class ToggleScreen extends class_437 {
         text(g, pg, cx + cw - 50 - field_22793.method_1727(pg), top + 8, muted());
         chip(g, "gprev", new int[]{cx + cw - 46, top + 4, 18, 16}, "<", 0, cAccent);
         chip(g, "gnext", new int[]{cx + cw - 24, top + 4, 18, 16}, ">", 0, cAccent);
-        int tw = 70, aw = 40, nw = Math.max(80, cw - 24 - tw - aw - 8);
+        int tw = 70, aw = 40, mw = 46, nw = Math.max(70, cw - 24 - tw - aw - mw - 12);
         if (goalNameBox != null) field(g, goalNameBox, cx + 12, top + 24, nw, "Goal", mx, my);
         if (goalTargetBox != null) field(g, goalTargetBox, cx + 12 + nw + 4, top + 24, tw, "Target", mx, my);
+        chip(g, "gmoney", new int[]{cx + 12 + nw + 4 + tw + 4, top + 24, mw, 18}, goalMoney ? "$ live" : "manual", goalMoney ? 1f : 0f, cAccent2);
         chip(g, "gadd", new int[]{cx + cw - 12 - aw, top + 24, aw, 18}, "Add", 0, cAccent);
-        if (goalRows.isEmpty()) { text(g, "No goals yet. Type a name and a target, then press Add.", cx + 12, top + 54, muted()); return; }
+        text(g, fit("$ live goals follow your balance on this server. Click $ on a goal to switch it.", cw - 24), cx + 12, bottom - 12, muted());
+        if (goalRows.isEmpty()) { text(g, "No goals yet. Type a name and a target (5m = 5 million), then press Add.", cx + 12, top + 54, muted()); return; }
         for (int i = 0; i < rows; i++) {
             int idx = goalPage * rows + i;
             if (idx >= goalRows.size()) break;
             Goals.Goal gl = goalRows.get(idx);
             int ry = top + 50 + i * 20, rx = cx + cw - 12;
-            int btnW = 84;
+            int btnW = gl.money ? 40 : 112;
             int nameW = Math.max(50, cw / 4);
             text(g, fit(gl.name, nameW), cx + 12, ry + 5, gl.done() ? GREEN : TEXT);
             int bx = cx + 12 + nameW + 6, bw = Math.max(30, rx - btnW - 6 - bx);
             g.method_25294(bx, ry + 4, bx + bw, ry + 14, mix(cCard, cBg, 0.6f));
-            g.method_25294(bx, ry + 4, bx + Math.round(bw * gl.frac()), ry + 14, gl.done() ? GREEN : cAccent);
-            String t = gl.done() ? "Done  " + gl.current + "/" + gl.target : gl.current + "/" + gl.target;
+            g.method_25294(bx, ry + 4, bx + Math.round(bw * gl.frac()), ry + 14, gl.done() ? GREEN : gl.money ? cAccent2 : cAccent);
+            String t = gl.money ? dev.esscodes.BalanceTracker.compact(gl.current) + " / " + dev.esscodes.BalanceTracker.compact(gl.target) : gl.current + "/" + gl.target;
+            if (gl.done()) t = "Done  " + t;
             text(g, fit(t, bw), bx + (bw - Math.min(bw, field_22793.method_1727(t))) / 2, ry + 5, 0xFFFFFFFF);
-            chip(g, "gm" + i, new int[]{rx - 84, ry + 1, 18, 16}, "-", 0, cAccent);
-            chip(g, "gp" + i, new int[]{rx - 64, ry + 1, 18, 16}, "+", 0, cAccent);
-            chip(g, "gt" + i, new int[]{rx - 44, ry + 1, 26, 16}, "+10", 0, cAccent);
+            if (!gl.money) {
+                chip(g, "gm" + i, new int[]{rx - 110, ry + 1, 18, 16}, "-", 0, cAccent);
+                chip(g, "gp" + i, new int[]{rx - 88, ry + 1, 18, 16}, "+", 0, cAccent);
+                chip(g, "gt" + i, new int[]{rx - 66, ry + 1, 26, 16}, "+10", 0, cAccent);
+            }
+            chip(g, "gk" + i, new int[]{rx - 36, ry + 1, 16, 16}, "$", gl.money ? 1f : 0f, cAccent2);
             chip(g, "gx" + i, new int[]{rx - 16, ry + 1, 16, 16}, "x", 0, RED);
         }
     }
@@ -1518,7 +1532,7 @@ public class ToggleScreen extends class_437 {
         int chipX = cx + 8;
         for (int i = 0; i < SET_CHIPS.length; i++) {
             final int idx = i;
-            int w = field_22793.method_1727(SET_CHIPS[i]) + 14;
+            int w = field_22793.method_1727(SET_CHIPS[i]) + 10;
             hit("schip" + i, chipX, top, w, 16, () -> { setChip = SET_CHIP_ID[idx]; restartEntrance(1); method_25426(); });
             chipX += w + 4;
         }
@@ -1542,6 +1556,9 @@ public class ToggleScreen extends class_437 {
             int rx = cx + dw + 8;
             hit("opt3", rx + 6, y0 + 22, dw - 12, 16, () -> sway = !sway);
             hit("opt4", rx + 6, y0 + 40, dw - 12, 16, () -> followCursor = !followCursor);
+            hit("dreset", rx + 8, y0 + 112, dw - 16, 16, this::resetDisplay);
+        } else if (setChip == 8) {
+            initCustom(y0);
         } else if (setChip == 7) {
             int dw = dispCardW(), rx = cx + dw + 8;
             for (int k = 0; k < T_SETTINGS; k++) {
@@ -1570,6 +1587,7 @@ public class ToggleScreen extends class_437 {
             case T_VOICE -> "Refresh list";
             case T_GOAL -> "Add goal";
             case T_SERVER -> "Refresh list";
+            case T_SETTINGS -> setChip == 8 ? "Save and use theme" : setChip == 2 ? "Reset display" : "Save settings";
             case T_TRAIN -> trainPage == P_CPS ? "Reset CPS" : trainPage == P_REACT ? "Reset reaction" : trainPage == P_BURST ? "Reset burst" : ((trainPage == P_HOT ? hotRunning : trainPage == P_TRACK ? trackRunning : trainPage == P_MEM ? memRunning : aimRunning) ? "Stop" : "Start round");
             default -> "Reset preview";
         };
@@ -1593,6 +1611,11 @@ public class ToggleScreen extends class_437 {
             case T_TRAIN -> trainAction();
             case T_GOAL -> addGoal();
             case T_SERVER -> method_25426();
+            case T_SETTINGS -> {
+                if (setChip == 8) ctSave();
+                else if (setChip == 2) resetDisplay();
+                else { savePrefs(); dev.esscodes.Config.save(); Config.save(); status = class_2561.method_43470("Settings saved"); }
+            }
             default -> { viewYaw = 0.35f; status = class_2561.method_43470("Preview reset"); }
         }
     }
@@ -1702,203 +1725,229 @@ public class ToggleScreen extends class_437 {
         return class_1068.method_4648(id);
     }
 
-    // 14x14 pixel icons (drawn by tab, see TAB_ICON for which bitmap each tab uses). # = main colour, + = softer shade, . = empty
+    // 16x16 pixel icons (drawn by tab, see TAB_ICON for which bitmap each tab uses). # = main colour, + = softer shade, = = faint fill, . = empty
     private static final String[][] ICONS = {
             // 0 trims (helmet)
-            {"..............",
-             "....+####+....",
-             "...########...",
-             "..##########..",
-             ".+##########+.",
-             ".############.",
-             ".############.",
-             ".###++##++###.",
-             ".##...++...##.",
-             ".+##########+.",
-             "..+########+..",
-             "..............",
-             "..............",
-             ".............."},
+            {"................",
+             ".....######.....",
+             "...##======##...",
+             "..#==========#..",
+             "..#==========#..",
+             "..############..",
+             "..#....##....#..",
+             "..#....##....#..",
+             "..#....##....#..",
+             "..#===.##.===#..",
+             "..#===.##.===#..",
+             "..#====##====#..",
+             "...#==.##.==#...",
+             "....##.##.##....",
+             "................",
+             "................"},
             // 1 discord (chat bubble)
-            {"..............",
-             "..++++++++++..",
-             ".+##########+.",
-             ".############.",
-             ".############.",
-             ".###.#++#.###.",
-             ".###.#++#.###.",
-             ".############.",
-             ".############.",
-             ".+##########+.",
-             "..+####+++++..",
-             "...+##........",
-             "...++.........",
-             ".............."},
+            {"................",
+             "................",
+             "..############..",
+             "..#==========#..",
+             "..#==========#..",
+             "..#==========#..",
+             "..#==#==#==#=#..",
+             "..#==========#..",
+             "..#==========#..",
+             "..#==========#..",
+             "..############..",
+             ".....#.#........",
+             ".....##.........",
+             ".....#..........",
+             "................",
+             "................"},
             // 2 players (head and shoulders)
-            {"..............",
-             ".....+##+.....",
-             "....+####+....",
-             "....######....",
-             "....######....",
-             "....+####+....",
-             ".....+##+.....",
-             "..............",
-             "....++++++....",
-             "...########...",
-             "..##########..",
-             ".+##########+.",
-             ".############.",
-             ".............."},
+            {"................",
+             ".....######.....",
+             "....########....",
+             "....########....",
+             "....########....",
+             "....########....",
+             ".....######.....",
+             "................",
+             "...##########...",
+             "..############..",
+             ".##############.",
+             ".##############.",
+             ".##############.",
+             ".##############.",
+             "................",
+             "................"},
             // 3 combo (crossed swords)
-            {".+..........+.",
-             "+##........##+",
-             ".###......###.",
-             "..###....###..",
-             "...###..###...",
-             "....######....",
-             ".....####.....",
-             ".....####.....",
-             "....######....",
-             "...###..###...",
-             "..###....###..",
-             "+###......###+",
-             "###........###",
-             ".#+........+#."},
+            {"#..............#",
+             ".#+..........+#.",
+             "..#+........+#..",
+             "...#+......+#...",
+             "....#+....+#....",
+             ".....#+..+#.....",
+             "......#++#......",
+             ".......+#.......",
+             "...#..+##+..#...",
+             "....#+#..#+#....",
+             ".....#....#.....",
+             "....#.#..#.#....",
+             "...#...##...#...",
+             ".##..........##.",
+             ".##..........##.",
+             "................"},
             // 4 voice chat (microphone)
-            {"..............",
-             "......##......",
-             ".....####.....",
-             ".....####.....",
-             ".....####.....",
-             ".....####.....",
-             ".....####.....",
-             "..#...##...#..",
-             "..#........#..",
-             "..+#......#+..",
-             "...##++++##...",
-             ".....####.....",
-             "....######....",
-             "....++++++...."},
+            {"................",
+             "......####......",
+             ".....#====#.....",
+             ".....#====#.....",
+             ".....#====#.....",
+             ".....#====#.....",
+             ".....#====#.....",
+             "..#...####...#..",
+             "..#..........#..",
+             "..#..........#..",
+             "...#........#...",
+             "....########....",
+             ".......##.......",
+             ".......##.......",
+             "......####......",
+             "................"},
             // 5 training (target)
-            {".....+##+.....",
-             "...########...",
-             "..##+....+##..",
-             ".##.+####+.##.",
-             ".#++#+..+#++#.",
-             "+#.#+....+#.#+",
-             "##.#..##..#.##",
-             "##.#..##..#.##",
-             "+#.#+....+#.#+",
-             ".#++#+..+#++#.",
-             ".##.+####+.##.",
-             "..##+....+##..",
-             "...########...",
-             ".....+##+....."},
-            // 6 settings (gear)
-            {"......##......",
-             "......##......",
-             "..##+####+##..",
-             "..##########..",
-             "..+########+..",
-             "..####..####..",
-             "#####....#####",
-             "#####....#####",
-             "..####..####..",
-             "..+########+..",
-             "..##########..",
-             "..##+####+##..",
-             "......##......",
-             "......##......"},
-            // 7 overview (bar chart)
-            {"..............",
-             "..........++..",
-             "..........##+.",
-             "..........##+.",
-             "......++..##+.",
-             ".....+##+.##+.",
-             ".....+##+.##+.",
-             ".....+##+.##+.",
-             ".+##.+##+.##+.",
-             ".+##.+##+.##+.",
-             ".+##.+##+.##+.",
-             ".+##.+##+.##+.",
-             ".++++++++++++.",
-             ".++++++++++++."},
+            {"................",
+             ".....######.....",
+             "...###====###...",
+             "..##========##..",
+             "..#==++++++==#..",
+             ".##=++====++=##.",
+             ".#==+======+==#.",
+             ".#==+==##==++=#.",
+             ".#==+==##==++=#.",
+             ".#==+======+==#.",
+             ".##=++====++=##.",
+             "..#==++++++==#..",
+             "..##====+===##..",
+             "...###====###...",
+             ".....######.....",
+             "................"},
+            // 6 settings (sliders)
+            {"................",
+             ".........###....",
+             ".........#.#....",
+             ".++++++++#.#+++.",
+             ".........#.#....",
+             ".........###....",
+             "....###.........",
+             "....#.#.........",
+             ".+++#.#++++++++.",
+             "....#.#.........",
+             "....###.........",
+             "..........###...",
+             "..........#.#...",
+             ".+++++++++#.#++.",
+             "..........#.#...",
+             "..........###..."},
+            // 7 overview (chart)
+            {"................",
+             "................",
+             "..#.............",
+             "..#........####.",
+             "..#.........=##.",
+             "..#.........#=#.",
+             "..#...==...##=#.",
+             "..#...#=...#==..",
+             "..#..#=##=#.==..",
+             "..#=#.==.#=.==..",
+             "..##=.==.==.==..",
+             "..#==.==.==.==..",
+             "..#==.==.==.==..",
+             "..#############.",
+             "................",
+             "................"},
             // 8 team (two people)
-            {"..............",
-             "..............",
-             "..+##+..+##+..",
-             "..####..####..",
-             "..####..####..",
-             "..####..####..",
-             "...++....++...",
-             "..............",
-             "..+##+..+##+..",
-             ".+####..####+.",
-             ".############.",
-             ".############.",
-             ".############.",
-             ".............."},
+            {"................",
+             "................",
+             "..###......+++..",
+             ".#####....+++++.",
+             ".#####....+++++.",
+             ".#####....+++++.",
+             "..###......+++..",
+             "................",
+             ".#####....+++++.",
+             "#######..+++++++",
+             "#######..+++++++",
+             "#######..+++++++",
+             "#######..+++++++",
+             "................",
+             "................",
+             "................"},
             // 9 auctions (price tag)
-            {"..............",
-             ".+######......",
-             ".########.....",
-             ".##+.#####....",
-             ".##..+#####...",
-             ".###+#######..",
-             ".###########+.",
-             ".###########..",
-             "..#########...",
-             "...#######....",
-             "....#####.....",
-             ".....###......",
-             "......+.......",
-             ".............."},
+            {"................",
+             "................",
+             "................",
+             "................",
+             "....###########.",
+             "...#==========#.",
+             "..##====+++++=#.",
+             "..#==#========#.",
+             ".#.=#.#=++++==#.",
+             "..#==#========#.",
+             "..##====+++++=#.",
+             "...#==========#.",
+             "....###########.",
+             "................",
+             "................",
+             "................"},
             // 10 goal (flag)
-            {"..............",
-             "..+#..........",
-             "..+###+.......",
-             "..+######+....",
-             "..+#########..",
-             "..+######+....",
-             "..+###+.......",
-             "..+#..........",
-             "..++..........",
-             "..++..........",
-             "..++..........",
-             "..++..........",
-             ".+###.........",
-             ".............."},
+            {"................",
+             "...#............",
+             "...##########...",
+             "...#=#=#==.#....",
+             "...#==#=#=#.....",
+             "...#======.#....",
+             "...##########...",
+             "...#............",
+             "...#............",
+             "...#............",
+             "...#............",
+             "...#............",
+             "...#............",
+             "...#............",
+             "..####..........",
+             "................"},
             // 11 server (rack)
-            {"..............",
-             ".+##########+.",
-             ".#+.#########.",
-             ".##+#########.",
-             "..++++++++++..",
-             ".++++++++++++.",
-             ".##+#########.",
-             ".##+#########.",
-             ".++++++++++++.",
-             "..++++++++++..",
-             ".##+#########.",
-             ".#+.#########.",
-             ".+##########+.",
-             ".............."}
+            {"................",
+             "................",
+             "..############..",
+             "..#=#====+++=#..",
+             "..#=+========#..",
+             "..############..",
+             "..############..",
+             "..#=#====+++=#..",
+             "..#=+========#..",
+             "..############..",
+             "..############..",
+             "..#=#====+++=#..",
+             "..#=+========#..",
+             "..############..",
+             ".....######.....",
+             "................"}
     };
+
+    private static final int ICON_PX = 16;
 
     private void icon(class_332 g, int i, int x, int y, int c, int bgc) {
         bitmap(g, ICONS[TAB_ICON[Math.max(0, Math.min(TAB_ICON.length - 1, i))]], x, y, c, bgc);
     }
 
     private void bitmap(class_332 g, String[] bm, int x, int y, int c, int bgc) {
-        int soft = mix(c, bgc, 0.55f);
+        int soft = mix(c, bgc, 0.45f), faint = mix(c, bgc, 0.75f);
         for (int r = 0; r < bm.length; r++) {
             String row = bm[r];
             int start = 0;
             for (int k = 1; k <= row.length(); k++) {
                 if (k < row.length() && row.charAt(k) == row.charAt(start)) continue;
                 char ch = row.charAt(start);
-                if (ch != '.') g.method_25294(x + start, y + r, x + k, y + r + 1, ch == '+' ? soft : c);
+                if (ch != '.') g.method_25294(x + start, y + r, x + k, y + r + 1, ch == '+' ? soft : ch == '=' ? faint : c);
                 start = k;
             }
         }
@@ -1923,6 +1972,7 @@ public class ToggleScreen extends class_437 {
         openT = Math.min(1f, openT + adt * 3f);
         tabT = Math.min(1f, tabT + adt * 2.2f);
 
+        theme = (tab == T_SETTINGS && setChip == 8) ? draftTheme() : Theme.byId(Config.theme); // the Custom page previews live on the whole panel
         int tA = customOn ? customAccent : theme.accent(), tA2 = customOn ? customAccent2 : theme.accent2();
         if (!colorsInit) { cAccent = tA; cAccent2 = tA2; cBg = theme.bg(); cCard = theme.card(); cLine = theme.line(); colorsInit = true; }
         float k = Math.min(1f, dt * 6f);
@@ -2035,7 +2085,7 @@ public class ToggleScreen extends class_437 {
             float hv = ease("tabhov" + i, hov("tab" + i) ? 1 : 0, 16);
             float sel = ease("tabsel" + i, tab == i ? 1 : 0, 14);
             if (hv > 0.02f && sel < 0.9f) round(g, r[0], r[1], r[2], r[3], alpha(cAccent, 0.12f * hv));
-            icon(g, i, r[0] + 10, r[1] + (r[3] - 14) / 2, mix(TEXT, cBg, sel), mix(cBg, cAccent, sel));
+            icon(g, i, r[0] + 9, r[1] + (r[3] - ICON_PX) / 2, mix(TEXT, cBg, sel), mix(cBg, cAccent, sel));
             if (classic) text(g, TABS[i], r[0] + 30, r[1] + (r[3] - 8) / 2, mix(TEXT, cBg, sel));
         }
 
@@ -2071,7 +2121,7 @@ public class ToggleScreen extends class_437 {
             int grow = Math.round(8 * hv);
             int x = dockX(i) - grow / 2, y = dockY() - grow, w = 30 + grow;
             round(g, x, y, w, w, mix(mix(cCard, TEXT, 0.06f), cAccent, 0.15f + 0.8f * sel));
-            icon(g, i, x + (w - 14) / 2, y + (w - 14) / 2, mix(TEXT, cBg, sel), mix(mix(cCard, TEXT, 0.06f), cAccent, 0.15f + 0.8f * sel));
+            icon(g, i, x + (w - ICON_PX) / 2, y + (w - ICON_PX) / 2, mix(TEXT, cBg, sel), mix(mix(cCard, TEXT, 0.06f), cAccent, 0.15f + 0.8f * sel));
         }
     }
 
@@ -2094,7 +2144,7 @@ public class ToggleScreen extends class_437 {
             int r = 16 + Math.round(3 * hv);
             disc(g, p[0], p[1], r + 3, alpha(cAccent, 0.2f + 0.3f * hv));
             disc(g, p[0], p[1], r, mix(mix(cCard, TEXT, 0.08f), cAccent, 0.2f + 0.7f * Math.max(sel, hv)));
-            icon(g, i, p[0] - 7, p[1] - 7, mix(TEXT, cBg, Math.max(sel, hv)), mix(cCard, cAccent, Math.max(sel, hv)));
+            icon(g, i, p[0] - ICON_PX / 2, p[1] - ICON_PX / 2, mix(TEXT, cBg, Math.max(sel, hv)), mix(cCard, cAccent, Math.max(sel, hv)));
             text(g, TABS[i], p[0] - field_22793.method_1727(TABS[i]) / 2, p[1] + r + 6, TEXT);
         }
         String hint = "Tab to close";
@@ -2347,10 +2397,10 @@ public class ToggleScreen extends class_437 {
     private void drawSettings(class_332 g) {
         int chipX = cx + 8;
         for (int i = 0; i < SET_CHIPS.length; i++) {
-            int w = field_22793.method_1727(SET_CHIPS[i]) + 14;
+            int w = field_22793.method_1727(SET_CHIPS[i]) + 10;
             float sel = ease("schip" + i, setChip == SET_CHIP_ID[i] ? 1 : 0, 14);
             round(g, chipX, top, w, 16, mix(cCard, cAccent, 0.15f + 0.8f * sel));
-            text(g, SET_CHIPS[i], chipX + 7, top + 4, mix(TEXT, cBg, sel));
+            text(g, SET_CHIPS[i], chipX + 5, top + 4, mix(TEXT, cBg, sel));
             chipX += w + 4;
         }
         int y0 = top + 22;
@@ -2358,6 +2408,7 @@ public class ToggleScreen extends class_437 {
         else if (setChip == 1) drawThemePage(g);
         else if (setChip == 2) drawDisplayPage(g, y0);
         else if (setChip == 7) drawTabsPage(g, y0);
+        else if (setChip == 8) drawCustomPage(g, y0);
         else trackerSettings(g, setChip);
     }
 
@@ -2426,6 +2477,15 @@ public class ToggleScreen extends class_437 {
         bold(g, "Integrations", rx + 8, y0 + 64 + lb, TEXT);
         text(g, fit(ESSENTIAL ? "Essential: installed" : "Essential: not installed", dw - 16), rx + 8, y0 + 78 + lb, ESSENTIAL ? GREEN : muted());
         text(g, fit("Discord: " + DiscordBot.status(), dw - 16), rx + 8, y0 + 90 + lb, DiscordBot.isRunning() ? GREEN : muted());
+        chip(g, "dreset", new int[]{rx + 8, y0 + 112 + lb, dw - 16, 16}, "Reset display settings", 0f, cAccent);
+    }
+
+    private void resetDisplay() {
+        Config.anim = true; Config.intensity = 1; Config.glow = true;
+        glowStrong = false; speedIdx = 1; styleIdx = 0; sway = true; followCursor = false;
+        Config.save();
+        savePrefs();
+        status = class_2561.method_43470("Display settings reset");
     }
 
     private void drawTabsPage(class_332 g, int y0) {
@@ -2696,7 +2756,8 @@ public class ToggleScreen extends class_437 {
             text(g, pt, ppx + 13, hy + 28, pc);
         }
 
-        double goal = ec.goal;
+        Goals.Goal moneyGoal = Goals.activeMoneyGoal();
+        double goal = moneyGoal != null ? moneyGoal.target : ec.goal;
         double cur = has ? dev.esscodes.BalanceTracker.current() : 0;
         double frac = goal > 0 && has ? Math.max(0, Math.min(1, cur / goal)) : 0;
         String fp = (int) Math.round(frac * 100) + "%";
@@ -2711,7 +2772,7 @@ public class ToggleScreen extends class_437 {
         } else {
             pace = goal > 0 && has && cur >= goal ? "Goal reached" : "no pace yet";
         }
-        String gl = "Goal " + dev.esscodes.BalanceTracker.compact(goal);
+        String gl = fit((moneyGoal != null ? moneyGoal.name : "Goal") + " " + dev.esscodes.BalanceTracker.compact(goal), Math.max(60, cw / 3));
         text(g, gl, rx - 24 - field_22793.method_1727(gl), hy + 20, TEXT);
         text(g, pace, rx - 24 - field_22793.method_1727(pace), hy + 32, muted());
         chip(g, "ovref", new int[]{cx + cw - 24, hy + 4, 18, 14}, "R", 0f, cAccent);
@@ -2750,7 +2811,7 @@ public class ToggleScreen extends class_437 {
             }
         }
         if (ovVals == null) {
-            String msg = ec.balEnabled ? "Waiting for balance data (needs a /bal reply)..." : "Balance tracking is off (Settings > Trackers)";
+            String msg = ec.balMode != 2 ? "Waiting for balance data (needs a /bal reply)..." : "The /bal check is off (Settings > Money). Press R to read it once.";
             text(g, msg, gx2 + (gw2 - field_22793.method_1727(msg)) / 2, gy2 + gh2 / 2 - 4, muted());
             return;
         }
@@ -2827,7 +2888,7 @@ public class ToggleScreen extends class_437 {
         int y = y2 + 74 + (c.teamIncludeMe ? 30 : 0);
         teamScroll = clampi(teamScroll, 0, teamScrollMax());
         int i = 0;
-        List<String> tml = new ArrayList<>(c.teammates);
+        List<String> tml = new ArrayList<>(dev.esscodes.TeamTracker.members());
         for (String n : tml.subList(Math.min(teamScroll, tml.size()), tml.size())) {
             if (y > bottom - 16) break;
             hit("tmx" + i, rx + rw - 22, y - 2, 14, 12, () -> { dev.esscodes.TeamTracker.remove(n); tmKey = -1; method_25426(); });
@@ -2850,7 +2911,7 @@ public class ToggleScreen extends class_437 {
     private double teamAt(List<dev.esscodes.BalanceTracker.Point> me, long t) {
         dev.esscodes.Config c = dev.esscodes.Config.get();
         double sum = c.teamIncludeMe ? lerpPts(me, t) : 0;
-        for (String n : c.teammates) sum += dev.esscodes.TeamTracker.lerp(n, t);
+        for (String n : dev.esscodes.TeamTracker.members()) sum += dev.esscodes.TeamTracker.lerp(n, t);
         return sum;
     }
 
@@ -2859,7 +2920,7 @@ public class ToggleScreen extends class_437 {
         int hy = top, y2 = top + 56, tw = tmChartW(), rx = cx + tw + 8, rw = cw - tw - 8, th = Math.max(60, bottom - y2);
         long now = System.currentTimeMillis();
         int gx = cx + 10, gy = y2 + 26, gw = tw - 20, gh = th - 32;
-        int key = teamRange * 100000 + gw + (c.teamIncludeMe ? 50000 : 0) + c.teammates.size() * 1000003;
+        int key = teamRange * 100000 + gw + (c.teamIncludeMe ? 50000 : 0) + dev.esscodes.TeamTracker.members().size() * 1000003;
         if (key != tmKey || now - tmAt > 1000) {
             tmKey = key;
             tmAt = now;
@@ -2867,7 +2928,7 @@ public class ToggleScreen extends class_437 {
             tmTotal = teamAt(me, now);
             tmDiff = tmTotal - teamAt(me, now - 86_400_000L);
             long first = c.teamIncludeMe && !me.isEmpty() ? me.get(0).t : Long.MAX_VALUE;
-            for (String n : c.teammates) first = Math.min(first, dev.esscodes.TeamTracker.firstTime(n));
+            for (String n : dev.esscodes.TeamTracker.members()) first = Math.min(first, dev.esscodes.TeamTracker.firstTime(n));
             tmVals = null;
             if (first != Long.MAX_VALUE && now - first >= 1000) {
                 long span = RANGE_MS[teamRange];
@@ -2882,7 +2943,8 @@ public class ToggleScreen extends class_437 {
 
         // header
         card(g, cx, hy, cw, 50);
-        text(g, "TEAM HOLDINGS", cx + 12, hy + 7, muted());
+        String srvName = dev.esscodes.ServerData.currentKey();
+        text(g, fit("TEAM HOLDINGS  -  " + (srvName == null ? "no server" : srvName), cw / 2), cx + 12, hy + 7, muted());
         String ts = dev.esscodes.BalanceTracker.money(shownTeam);
         big(g, ts, cx + 12, hy + 20, 2f, TEXT);
         int tbw = (int) (field_22793.method_1727(ts) * 2f);
@@ -2894,7 +2956,7 @@ public class ToggleScreen extends class_437 {
             disc(g, cx + 12 + tbw + 19, hy + 31, 2, dc);
             text(g, dt, cx + 12 + tbw + 25, hy + 27, dc);
         }
-        String mem = (c.teammates.size() + (c.teamIncludeMe ? 1 : 0)) + " members";
+        String mem = (dev.esscodes.TeamTracker.members().size() + (c.teamIncludeMe ? 1 : 0)) + " members";
         text(g, mem, cx + cw - 12 - field_22793.method_1727(mem), hy + 8, TEXT);
         String st = fit(dev.esscodes.TeamTracker.status, cw / 3);
         text(g, st, cx + cw - 12 - field_22793.method_1727(st), hy + 22, muted());
@@ -2904,7 +2966,7 @@ public class ToggleScreen extends class_437 {
         bold(g, "Team value", cx + 10, y2 + 8, TEXT);
         drawRange(g, "tmr", cx + tw - 8, y2 + 5, teamRange);
         if (tmVals == null) {
-            String msg = c.teammates.isEmpty() ? "Add a teammate on the right to start" : "Waiting for balance replies...";
+            String msg = dev.esscodes.TeamTracker.members().isEmpty() ? "Add a teammate on the right (teams are saved per server)" : "Waiting for balance replies...";
             text(g, fit(msg, gw), gx + (gw - field_22793.method_1727(fit(msg, gw))) / 2, gy + gh / 2 - 4, muted());
         } else if (gh > 30) {
             graph(g, gx, gy, gh, tmT0, tmT1, tmVals);
@@ -2921,7 +2983,7 @@ public class ToggleScreen extends class_437 {
         if (c.teamIncludeMe) y = memberRow(g, myName + " (you)", dev.esscodes.BalanceTracker.current(), dev.esscodes.BalanceTracker.hasData(), tmTotal, y, rx, rw, cAccent);
         teamScroll = clampi(teamScroll, 0, teamScrollMax());
         int i = 0;
-        List<String> tml = new ArrayList<>(c.teammates);
+        List<String> tml = new ArrayList<>(dev.esscodes.TeamTracker.members());
         if (teamScroll > 0) text(g, "^ " + teamScroll + " above", rx + 8, y2 + th - 11, muted());
         for (String n : tml.subList(Math.min(teamScroll, tml.size()), tml.size())) {
             if (y > bottom - 16) break;
@@ -3155,6 +3217,17 @@ public class ToggleScreen extends class_437 {
         if (g != null) text(g, fit(s, w), x, y, muted());
     }
 
+    /** A row of buttons where exactly one is picked (Auto / Once / Off). Builds the click areas (g == null) or draws them. */
+    private void setSeg(class_332 g, String key, int x, int y, int w, String[] labels, int sel, java.util.function.IntConsumer pick) {
+        int n = labels.length, gap = 4, bw = (w - gap * (n - 1)) / n;
+        for (int i = 0; i < n; i++) {
+            final int idx = i;
+            int bx = x + i * (bw + gap);
+            if (g == null) hit(key + i, bx, y, bw, 18, () -> { pick.accept(idx); method_25426(); });
+            else chip(g, key + i, new int[]{bx, y, bw, 18}, labels[i], sel == i ? 1f : 0f, cAccent);
+        }
+    }
+
     private void trackerSettings(class_332 g, int page) {
         boolean init = g == null;
         dev.esscodes.Config c = dev.esscodes.Config.get();
@@ -3163,25 +3236,31 @@ public class ToggleScreen extends class_437 {
         if (!init) { card(g, lx, y0, lw, h); card(g, rx, y0, lw, h); }
         switch (page) {
             case 4 -> {
-                setHead(g, "Balance", lx + 8, y0 + 7);
+                setHead(g, "Balance check (/bal)", lx + 8, y0 + 7);
+                setSeg(g, "bm", lx + 8, y0 + 22, f, new String[]{"Auto", "Once", "Off"}, Math.max(0, Math.min(2, c.balMode)), i -> { c.balMode = i; dev.esscodes.Config.save(); });
+                setNote(g, c.balMode == 0 ? "Sends /bal again and again, so the graph stays live."
+                        : c.balMode == 1 ? "Sends /bal one time each time you join a server."
+                        : "Never sends /bal. R on Overview reads it once.", lx + 8, y0 + 44, f);
+                if (init) setNum("Seconds between checks (Auto)", lx + 8, y0 + 68, f, c.balIntervalSeconds, 5, v -> c.balIntervalSeconds = v);
+                setOpt(g, 30, lx + 4, y0 + 92, lw - 8, "Hide the /bal reply in chat", c.hideBalReply, () -> { c.hideBalReply = !c.hideBalReply; dev.esscodes.Config.save(); });
+                setOpt(g, 31, lx + 4, y0 + 110, lw - 8, "Save money files", c.moneyFiles, () -> { c.moneyFiles = !c.moneyFiles; dev.esscodes.Config.save(); if (c.moneyFiles) dev.esscodes.MoneyFiles.touch(); });
+                setNote(g, "Stats and history per server are written to the", lx + 8, y0 + 132, f);
+                setNote(g, "\"money\" folder in your game folder.", lx + 8, y0 + 144, f);
+                setHead(g, "Money HUD", rx + 8, y0 + 7);
+                setOpt(g, 50, rx + 4, y0 + 22, lw - 8, "Show the money HUD", c.hudEnabled, () -> { c.hudEnabled = !c.hudEnabled; dev.esscodes.Config.save(); });
+                setOpt(g, 51, rx + 4, y0 + 40, lw - 8, "Gained / spent pop-ups", c.notifEnabled, () -> { c.notifEnabled = !c.notifEnabled; dev.esscodes.Config.save(); });
                 if (init) {
-                    setBox("Goal ($)", lx + 8, y0 + 32, f, String.valueOf((long) c.goal), v -> {
+                    hit("opt52", rx + 4, y0 + 58, lw - 8, 16, () -> { c.hudCorner = (c.hudCorner + 1) % 4; dev.esscodes.Config.save(); });
+                } else {
+                    optionRow(g, 52, rx + 4, y0 + 58, lw - 8, "HUD corner", new String[]{"Top left", "Top right", "Bottom left", "Bottom right"}[Math.floorMod(c.hudCorner, 4)], true);
+                }
+                setHead(g, "Overview goal", rx + 8, y0 + 84);
+                if (init) {
+                    setBox("Used when you have no $ goal ($)", rx + 8, y0 + 112, f, String.valueOf((long) c.goal), v -> {
                         try { c.goal = Double.parseDouble(v.trim()); } catch (Exception ignored) { }
                     });
                 }
-                setOpt(g, 30, lx + 4, y0 + 60, lw - 8, "Track balance", c.balEnabled, () -> c.balEnabled = !c.balEnabled);
-                setHead(g, "Combo", rx + 8, y0 + 7);
-                if (init) setNum("Combo resets after no hit for (ms)", rx + 8, y0 + 32, f, c.comboTimeoutMs, 500, v -> c.comboTimeoutMs = v);
-                setNote(g, "A combo is hits in a row without a long gap", rx + 8, y0 + 58, f);
-                setNote(g, "and without you taking damage.", rx + 8, y0 + 70, f);
-                setHead(g, "Money HUD", rx + 8, y0 + 90);
-                setOpt(g, 50, rx + 4, y0 + 104, lw - 8, "Show the money HUD", c.hudEnabled, () -> { c.hudEnabled = !c.hudEnabled; dev.esscodes.Config.save(); });
-                setOpt(g, 51, rx + 4, y0 + 122, lw - 8, "Gained / spent pop-ups", c.notifEnabled, () -> { c.notifEnabled = !c.notifEnabled; dev.esscodes.Config.save(); });
-                if (init) {
-                    hit("opt52", rx + 4, y0 + 140, lw - 8, 16, () -> { c.hudCorner = (c.hudCorner + 1) % 4; dev.esscodes.Config.save(); });
-                } else {
-                    optionRow(g, 52, rx + 4, y0 + 140, lw - 8, "HUD corner", new String[]{"Top left", "Top right", "Bottom left", "Bottom right"}[Math.floorMod(c.hudCorner, 4)], true);
-                }
+                setNote(g, "Make $ goals on the Goal tab: the ring follows them.", rx + 8, y0 + 136, f);
             }
             case 5 -> {
                 setHead(g, "Auction house", lx + 8, y0 + 7);
@@ -3190,35 +3269,165 @@ public class ToggleScreen extends class_437 {
                 setOpt(g, 33, lx + 4, y0 + 74, lw - 8, "Green: cheap listings", c.ahShowCheap, () -> c.ahShowCheap = !c.ahShowCheap);
                 setOpt(g, 34, lx + 4, y0 + 92, lw - 8, "Red: overpriced listings", c.ahShowOver, () -> c.ahShowOver = !c.ahShowOver);
                 setOpt(g, 35, lx + 4, y0 + 110, lw - 8, "Show item worth in tooltips", c.showWorth, () -> c.showWorth = !c.showWorth);
-                setOpt(g, 39, rx + 4, y0 + 62, lw - 8, "Auto-detect the /ah menu", c.ahAutoDetect, () -> c.ahAutoDetect = !c.ahAutoDetect);
+                setOpt(g, 39, lx + 4, y0 + 128, lw - 8, "Auto-detect the /ah menu", c.ahAutoDetect, () -> c.ahAutoDetect = !c.ahAutoDetect);
                 if (init) {
-                    setNum("Green if under usual by (%)", lx + 8, y0 + 142, half, c.ahOverlayMinPct, 1, v -> c.ahOverlayMinPct = v);
-                    setNum("Red if over usual by (%)", lx + 8 + half + 6, y0 + 142, half, c.ahOverMinPct, 1, v -> c.ahOverMinPct = v);
+                    setNum("Green if under usual by (%)", rx + 8, y0 + 100, half, c.ahOverlayMinPct, 1, v -> c.ahOverlayMinPct = v);
+                    setNum("Red if over usual by (%)", rx + 8 + half + 6, y0 + 100, half, c.ahOverMinPct, 1, v -> c.ahOverMinPct = v);
+                    setNum("Combo resets after no hit for (ms)", rx + 8, y0 + 32, f, c.comboTimeoutMs, 500, v -> c.comboTimeoutMs = v);
                 }
-                setHead(g, "How it works", rx + 8, y0 + 7);
-                setNote(g, "Prices come from every listing you see in /ah.", rx + 8, y0 + 24, f);
-                setNote(g, "An item needs 3 sightings before it is", rx + 8, y0 + 36, f);
-                setNote(g, "coloured green or red.", rx + 8, y0 + 48, f);
+                setHead(g, "Combo", rx + 8, y0 + 7);
+                setNote(g, "A combo is hits in a row without a long gap.", rx + 8, y0 + 56, f);
+                setHead(g, "Deal colours", rx + 8, y0 + 76);
+                setNote(g, "Prices come from every listing you see in /ah.", rx + 8, y0 + 124, f);
+                setNote(g, "An item needs 3 sightings before it is coloured.", rx + 8, y0 + 136, f);
             }
             default -> {
+                String srv = dev.esscodes.ServerData.currentKey();
                 setHead(g, "Teammates", lx + 8, y0 + 7);
                 if (init) {
                     setBox("Teammate balance command ({name} = their name)", lx + 8, y0 + 32, f, c.teamBalCommand, v -> c.teamBalCommand = v);
-                    setNum("Check each teammate every (sec)", lx + 8, y0 + 64, f, c.teamIntervalSeconds, 5, v -> c.teamIntervalSeconds = v);
+                    setNum("Check each teammate every (sec)", lx + 8, y0 + 68, f, c.teamIntervalSeconds, 5, v -> c.teamIntervalSeconds = v);
                 }
-                setOpt(g, 36, lx + 4, y0 + 92 + 36, lw - 8, "Team balance updater (on/off)", c.teamEnabled, () -> dev.esscodes.TeamTracker.setEnabled(!c.teamEnabled));
                 setOpt(g, 37, lx + 4, y0 + 92, lw - 8, "Reply must contain their name", c.teamRequireName, () -> c.teamRequireName = !c.teamRequireName);
-                setOpt(g, 38, lx + 4, y0 + 110, lw - 8, "Include me in the team total", c.teamIncludeMe, () -> c.teamIncludeMe = !c.teamIncludeMe);
-                setHead(g, "Notes", rx + 8, y0 + 7);
-                setNote(g, "The reply is read with your Balance regex", rx + 8, y0 + 24, f);
-                setNote(g, "(Settings > Trackers).", rx + 8, y0 + 36, f);
-                setNote(g, "Turn the name check off if your server's", rx + 8, y0 + 54, f);
-                setNote(g, "reply doesn't say who it's for.", rx + 8, y0 + 66, f);
+                setHead(g, "Checking", rx + 8, y0 + 7);
+                setOpt(g, 36, rx + 4, y0 + 22, lw - 8, "Team balance updater (on/off)", c.teamEnabled, () -> dev.esscodes.TeamTracker.setEnabled(!c.teamEnabled));
+                setOpt(g, 41, rx + 4, y0 + 40, lw - 8, "Only check once per join", c.teamOnce, () -> { c.teamOnce = !c.teamOnce; dev.esscodes.TeamTracker.refreshNow(); dev.esscodes.Config.save(); });
+                setOpt(g, 38, rx + 4, y0 + 58, lw - 8, "Include me in the team total", c.teamIncludeMe, () -> c.teamIncludeMe = !c.teamIncludeMe);
+                setHead(g, "This server", rx + 8, y0 + 84);
+                setNote(g, srv == null ? "Not on a server yet" : srv, rx + 8, y0 + 100, f);
+                setNote(g, "Every server keeps its own teammates.", rx + 8, y0 + 114, f);
+                setNote(g, "Add them on the Team tab.", rx + 8, y0 + 126, f);
             }
         }
         if (!init) {
             for (Object[] sb : setBoxes) field(g, (class_342) sb[0], cx + (Integer) sb[2], (Integer) sb[3], (Integer) sb[4], fit((String) sb[1], (Integer) sb[4]), curMx, curMy);
         }
+    }
+
+    // ---- settings > Custom: make your own theme ----
+    private static String ctName = "My theme";
+    private static final String[] CT_LABELS = {"Background", "Card", "Lines", "Accent", "Accent 2"};
+    private static final String[] ctHex = {"1A1210", "2A1E1A", "3D2C26", "F2762B", "FFD23F"};
+    private static final int[] ctVal = {0xFF1A1210, 0xFF2A1E1A, 0xFF3D2C26, 0xFFF2762B, 0xFFFFD23F};
+    private static int ctKind = 0, ctLoadIdx = 0;
+    /** False until the editor has copied the theme you are using (done again after you pick another theme). */
+    private static boolean ctInit = false;
+
+    private static String hex6(int c) { return String.format(Locale.ROOT, "%06X", c & 0xFFFFFF); }
+
+    private static void ctLoad(Theme t) {
+        int[] v = {t.bg(), t.card(), t.line(), t.accent(), t.accent2()};
+        for (int i = 0; i < 5; i++) { ctVal[i] = 0xFF000000 | v[i]; ctHex[i] = hex6(v[i]); }
+        ctKind = t.kind().ordinal();
+        ctName = t.custom() ? t.name() : "My " + t.name().toLowerCase(Locale.ROOT);
+    }
+
+    private static Theme draftTheme() {
+        return new Theme("custom_draft", ctName, "Custom theme", ctVal[0], ctVal[1], ctVal[2], ctVal[3], ctVal[4], Theme.Kind.values()[ctKind]);
+    }
+
+    private void ctSave() {
+        for (int i = 0; i < 5; i++) {
+            if (Theme.parseHex(ctHex[i]) < 0) { status = class_2561.method_43470("Fix the " + CT_LABELS[i].toLowerCase(Locale.ROOT) + " colour first (6 hex digits, like F2762B)"); return; }
+        }
+        Theme t = Theme.saveCustom(ctName, ctVal[0], ctVal[1], ctVal[2], ctVal[3], ctVal[4], Theme.Kind.values()[ctKind]);
+        Config.theme = t.id();
+        theme = t;
+        Config.save();
+        syncEssTheme();
+        status = class_2561.method_43470("Saved \"" + t.name() + "\". It is first in Settings > Theme.");
+        method_25426();
+    }
+
+    private void ctCopy() {
+        class_310.method_1551().field_1774.method_1455(Theme.code(draftTheme()));
+        status = class_2561.method_43470("Theme code copied: paste it to a friend");
+    }
+
+    private void ctPaste() {
+        String clip = null;
+        try { clip = GLFW.glfwGetClipboardString(0L); } catch (Throwable ignored) { }
+        Theme t = Theme.fromCode(clip);
+        if (t == null) { status = class_2561.method_43470("The clipboard has no Sixbell theme code (it starts with SBT1;)"); return; }
+        ctLoad(t);
+        ctName = t.name();
+        status = class_2561.method_43470("Loaded \"" + t.name() + "\". Press Save and use theme to keep it.");
+        method_25426();
+    }
+
+    private void ctLoadSaved() {
+        List<Theme> cs = Theme.customs();
+        if (cs.isEmpty()) { status = class_2561.method_43470("No saved custom themes yet"); return; }
+        Theme t = cs.get(ctLoadIdx++ % cs.size());
+        ctLoad(t);
+        status = class_2561.method_43470("Loaded \"" + t.name() + "\" (" + ((ctLoadIdx - 1) % cs.size() + 1) + "/" + cs.size() + ")");
+        method_25426();
+    }
+
+    private void ctDelete() {
+        String id = Theme.CUSTOM_PREFIX + ctName.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+        boolean had = false;
+        for (Theme t : Theme.customs()) if (t.id().equals(id)) had = true;
+        if (!had) { status = class_2561.method_43470("There is no saved theme called \"" + ctName.trim() + "\""); return; }
+        Theme.deleteCustom(id);
+        if (id.equals(Config.theme)) { Config.theme = Theme.byId(null).id(); Config.save(); }
+        status = class_2561.method_43470("Deleted \"" + ctName.trim() + "\"");
+        method_25426();
+    }
+
+    private void initCustom(int y0) {
+        if (!ctInit) { ctLoad(Theme.byId(Config.theme)); ctInit = true; }
+        int lw = (cw - 8) / 2, lx = cx, rx = cx + lw + 8, f = lw - 16, half = (f - 6) / 2;
+        setBox("Name", lx + 8, y0 + 30, f, ctName, v -> ctName = v);
+        for (int i = 0; i < 5; i++) {
+            final int idx = i;
+            int bx = lx + 8 + (i % 2) * (half + 6), by = y0 + 58 + (i / 2) * 28;
+            setBox(CT_LABELS[i], bx, by, half, ctHex[i], v -> {
+                ctHex[idx] = v;
+                int col = Theme.parseHex(v);
+                if (col >= 0) ctVal[idx] = col;
+            });
+        }
+        hit("ctfx", lx + 8 + half + 6, y0 + 114, half, 18, () -> ctKind = (ctKind + 1) % Theme.Kind.values().length);
+        hit("ctsave", rx + 8, y0 + 80, f, 18, this::ctSave);
+        hit("ctcopy", rx + 8, y0 + 102, half, 18, this::ctCopy);
+        hit("ctpaste", rx + 8 + half + 6, y0 + 102, half, 18, this::ctPaste);
+        hit("ctload", rx + 8, y0 + 124, half, 18, this::ctLoadSaved);
+        hit("ctdel", rx + 8 + half + 6, y0 + 124, half, 18, this::ctDelete);
+    }
+
+    private void drawCustomPage(class_332 g, int y0) {
+        int lw = (cw - 8) / 2, lx = cx, rx = cx + lw + 8, h = Math.max(60, bottom - y0), f = lw - 16, half = (f - 6) / 2;
+        card(g, lx, y0, lw, h);
+        card(g, rx, y0, lw, h);
+        setHead(g, "Make a theme", lx + 8, y0 + 7);
+        for (Object[] sb : setBoxes) field(g, (class_342) sb[0], cx + (Integer) sb[2], (Integer) sb[3], (Integer) sb[4], fit((String) sb[1], (Integer) sb[4]), curMx, curMy);
+        for (int i = 0; i < 5; i++) { // colour swatch next to each label (red frame = not a colour yet)
+            int bx = lx + 8 + (i % 2) * (half + 6) + half - 14, by = y0 + 58 + (i / 2) * 28 - 11;
+            boolean ok = Theme.parseHex(ctHex[i]) >= 0;
+            round(g, bx - 1, by - 1, 14, 10, ok ? cLine : RED);
+            round(g, bx, by, 12, 8, ctVal[i]);
+        }
+        text(g, "Effect", lx + 8 + half + 6, y0 + 114 - 10, muted());
+        String k = Theme.Kind.values()[ctKind].name();
+        chip(g, "ctfx", new int[]{lx + 8 + half + 6, y0 + 114, half, 18}, k.charAt(0) + k.substring(1).toLowerCase(Locale.ROOT), 0f, cAccent);
+
+        setHead(g, "Preview", rx + 8, y0 + 7);
+        Theme d = draftTheme();
+        int px0 = rx + 8, py0 = y0 + 22, pw0 = f, ph0 = 50;
+        round(g, px0 - 1, py0 - 1, pw0 + 2, ph0 + 2, d.line());
+        round(g, px0, py0, pw0, ph0, d.bg());
+        round(g, px0 + 6, py0 + 6, pw0 - 12, ph0 - 12, d.card());
+        g.method_25294(px0 + 6, py0 + 9, px0 + 9, py0 + ph0 - 9, d.accent());
+        text(g, fit(ctName.isEmpty() ? "My theme" : ctName, pw0 - 64), px0 + 15, py0 + 11, TEXT);
+        text(g, "$ 1,234,567", px0 + 15, py0 + 24, d.accent2());
+        disc(g, px0 + pw0 - 20, py0 + 17, 4, d.accent());
+        disc(g, px0 + pw0 - 20, py0 + 30, 4, d.accent2());
+        chip(g, "ctsave", new int[]{rx + 8, y0 + 80, f, 18}, "Save and use theme", 1f, cAccent);
+        chip(g, "ctcopy", new int[]{rx + 8, y0 + 102, half, 18}, "Copy code", 0f, cAccent);
+        chip(g, "ctpaste", new int[]{rx + 8 + half + 6, y0 + 102, half, 18}, "Paste code", 0f, cAccent);
+        chip(g, "ctload", new int[]{rx + 8, y0 + 124, half, 18}, "Load saved (" + Theme.customCount() + ")", 0f, cAccent);
+        chip(g, "ctdel", new int[]{rx + 8 + half + 6, y0 + 124, half, 18}, "Delete", 0f, RED);
     }
 
     // ---- theme picker (scrolls: there are a lot of themes) ----
@@ -3286,6 +3495,7 @@ public class ToggleScreen extends class_437 {
                     Theme t = Theme.ALL.get(i);
                     Config.theme = t.id();
                     theme = t;
+                    ctInit = false;
                     Config.save();
                     return true;
                 }
@@ -3326,6 +3536,7 @@ public class ToggleScreen extends class_437 {
 
     @Override
     public void method_25419() {
+        Goals.flush();
         dev.esscodes.Config.save();
         Config.save();
         savePrefs();
