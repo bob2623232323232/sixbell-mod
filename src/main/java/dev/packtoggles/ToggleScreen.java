@@ -49,10 +49,10 @@ import java.util.function.Consumer;
  */
 public class ToggleScreen extends class_437 {
     private static final int TEXT = 0xFFF5E8DD, GREEN = 0xFF58D26F, RED = 0xFFE0564F, AMBER = 0xFFF0B429;
-    private static final String[] TABS = {"Overview", "Combo", "Team", "Auctions", "Trims", "Discord", "Players", "Voice Chat", "Training", "Goal", "Server", "Settings"};
-    private static final int T_OVERVIEW = 0, T_COMBO = 1, T_TEAM = 2, T_AUCTIONS = 3, T_TRIMS = 4, T_DISCORD = 5, T_PLAYERS = 6, T_VOICE = 7, T_TRAIN = 8, T_GOAL = 9, T_SERVER = 10, T_SETTINGS = 11;
+    private static final String[] TABS = {"Overview", "Combo", "Team", "Auctions", "Trims", "Discord", "Players", "Voice Chat", "Training", "Goal", "Season", "Server", "Settings"};
+    private static final int T_OVERVIEW = 0, T_COMBO = 1, T_TEAM = 2, T_AUCTIONS = 3, T_TRIMS = 4, T_DISCORD = 5, T_PLAYERS = 6, T_VOICE = 7, T_TRAIN = 8, T_GOAL = 9, T_SEASON = 10, T_SERVER = 11, T_SETTINGS = 12;
     /** Which bitmap in ICONS each tab uses. */
-    private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 11, 6};
+    private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 12, 11, 6};
     private static final String[] INTENSITY = {"Low", "Medium", "High"};
     private static final String[] SET_CHIPS = {"Layout", "Theme", "Custom", "Display", "Money", "Trackers", "Team", "Tabs"};
     /** Page id behind each settings chip (id 3 was the removed Colors page, id 8 is the custom theme editor). */
@@ -595,6 +595,7 @@ public class ToggleScreen extends class_437 {
             case T_VOICE -> initVoice();
             case T_TRAIN -> initTrain();
             case T_GOAL -> initGoal();
+            case T_SEASON -> initSeason();
             case T_SERVER -> initServer();
             case T_SETTINGS -> initSettings();
             default -> { }
@@ -819,6 +820,157 @@ public class ToggleScreen extends class_437 {
             int col = s == 2 ? GREEN : s == 3 ? AMBER : s == 1 ? RED : muted();
             text(g, label, cx + cw - 14 - field_22793.method_1727(label), ry + 4, col);
         }
+    }
+
+    // ---- season tab: end the season, start the next one, browse old ones ----
+    private static String seasonNextName = "";
+    private static int seasonPage = 0, seasonSel = -1;
+    private class_342 seasonNameBox;
+    private final List<dev.esscodes.Seasons.Past> seasonRows = new ArrayList<>();
+    private int seasonArm; // 0 = nothing pending, 1 = end season, 2 = reset only
+    private static int seasonMask = dev.esscodes.Seasons.DEFAULT_MASK;
+    private static final String[] SEASON_WHAT = {"Balance", "Auctions", "Team", "Combo", "Goals", "Roster"};
+    private long seasonArmAt;
+    private double seasonStartBal = Double.NaN;
+    private static final java.time.format.DateTimeFormatter SEASON_FMT = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy").withZone(java.time.ZoneId.systemDefault());
+
+    private static String sday(long t) { return t <= 0 ? "?" : SEASON_FMT.format(java.time.Instant.ofEpochMilli(t)); }
+
+    private static String sgain(double d) { return (d >= 0 ? "+" : "-") + dev.esscodes.BalanceTracker.compact(Math.abs(d)); }
+
+    private int seasonRowsPerPage() { return Math.max(1, (bottom - (top + 68 + 80) - 64) / 18); }
+
+    private void seasonEnd() { seasonAct(1); }
+
+    private void seasonAct(int kind) {
+        long now = System.currentTimeMillis();
+        if (dev.esscodes.Seasons.current() == null) { status = class_2561.method_43470("Join a server first"); return; }
+        if (kind == 2 && seasonMask == 0) { status = class_2561.method_43470("Pick something to reset first"); return; }
+        if (seasonArm != kind || now - seasonArmAt > 6000) {
+            seasonArm = kind;
+            seasonArmAt = now;
+            status = class_2561.method_43470(kind == 1
+                    ? "Click again to end this season. Everything is archived, the ticked items start fresh."
+                    : "Click again to reset the ticked items. This is NOT archived.");
+            return;
+        }
+        seasonArm = 0;
+        String err = kind == 1 ? dev.esscodes.Seasons.endSeason(seasonNextName, seasonMask) : dev.esscodes.Seasons.reset(seasonMask);
+        if (err != null) { status = class_2561.method_43470(err); return; }
+        if (kind == 1) {
+            seasonNextName = "";
+            seasonSel = -1;
+            seasonPage = 0;
+            status = class_2561.method_43470("Season ended and archived. A new season has started.");
+        } else {
+            status = class_2561.method_43470("Reset done");
+        }
+        method_25426();
+    }
+
+    private void initSeason() {
+        seasonRows.clear();
+        seasonRows.addAll(dev.esscodes.Seasons.past());
+        seasonStartBal = Double.NaN;
+        java.util.List<dev.esscodes.BalanceTracker.Point> h = dev.esscodes.BalanceTracker.snapshot();
+        if (!h.isEmpty()) seasonStartBal = h.get(0).v;
+        int rows = seasonRowsPerPage(), pages = Math.max(1, (seasonRows.size() + rows - 1) / rows);
+        seasonPage = clampi(seasonPage, 0, pages - 1);
+        int y2 = top + 68, bw = 84;
+        seasonNameBox = makeBox(cx + 12, y2 + 16, cw - 24 - 2 * bw - 8, seasonNextName, s -> seasonNextName = s, false);
+        seasonNameBox.method_47404(class_2561.method_43470("Name for the next season (optional)"));
+        hit("send", cx + cw - 12 - bw, y2 + 16, bw, 18, () -> seasonAct(1));
+        hit("srst", cx + cw - 12 - 2 * bw - 4, y2 + 16, bw, 18, () -> seasonAct(2));
+        int cwid = (cw - 24 - 5 * 4) / 6;
+        for (int k = 0; k < 6; k++) {
+            final int bit = 1 << k;
+            hit("sw" + k, cx + 12 + k * (cwid + 4), y2 + 38, cwid, 16, () -> { seasonMask ^= bit; seasonArm = 0; });
+        }
+        hit("sprev", cx + cw - 46, y2 + 64, 18, 16, () -> { seasonPage = (seasonPage + pages - 1) % pages; method_25426(); });
+        hit("snext", cx + cw - 24, y2 + 64, 18, 16, () -> { seasonPage = (seasonPage + 1) % pages; method_25426(); });
+        for (int i = 0; i < rows; i++) {
+            int idx = seasonPage * rows + i;
+            if (idx >= seasonRows.size()) break;
+            final int num = seasonRows.get(idx).number();
+            hit("sr" + i, cx + 8, y2 + 80 + i * 18, cw - 16, 16, () -> seasonSel = num);
+        }
+    }
+
+    private void drawSeason(class_332 g, int mx, int my) {
+        dev.esscodes.Seasons.Current cur = dev.esscodes.Seasons.current();
+        card(g, cx, top, cw, 62);
+        text(g, "CURRENT SEASON", cx + 12, top + 7, muted());
+        if (cur == null) {
+            bold(g, "Not on a server yet", cx + 12, top + 19, TEXT);
+            text(g, fit("Join a server and its seasons will show up here", cw - 24), cx + 12, top + 38, muted());
+        } else {
+            bold(g, fit(cur.name() + "  (#" + cur.number() + ")", cw - 24), cx + 12, top + 19, TEXT);
+            long days = Math.max(0, (System.currentTimeMillis() - cur.start()) / 86_400_000L);
+            text(g, fit("Started " + sday(cur.start()) + "  |  day " + (days + 1), cw - 24), cx + 12, top + 33, muted());
+            boolean has = dev.esscodes.BalanceTracker.hasData();
+            String b = has ? dev.esscodes.BalanceTracker.compact(dev.esscodes.BalanceTracker.current()) : "no balance yet";
+            if (Double.isNaN(seasonStartBal) && dev.esscodes.BalanceTracker.points() > 0) initSeasonStart();
+            String gain = has && !Double.isNaN(seasonStartBal) ? "   |   This season: " + sgain(dev.esscodes.BalanceTracker.current() - seasonStartBal) : "";
+            text(g, fit("Balance: " + b + gain + "   |   " + dev.esscodes.BalanceTracker.points() + " readings   |   " + dev.esscodes.AuctionTracker.count() + " auction items", cw - 24), cx + 12, top + 46, GREEN);
+        }
+        int y2 = top + 68;
+        card(g, cx, y2, cw, bottom - y2);
+        bold(g, "Reset / end season  (tick what to reset)", cx + 10, y2 + 4, TEXT);
+        int bw = 84;
+        if (seasonNameBox != null) field(g, seasonNameBox, cx + 12, y2 + 16, cw - 24 - 2 * bw - 8, "Next season", mx, my);
+        if (seasonArm != 0 && System.currentTimeMillis() - seasonArmAt > 6000) seasonArm = 0;
+        chip(g, "srst", new int[]{cx + cw - 12 - 2 * bw - 4, y2 + 16, bw, 18}, seasonArm == 2 ? "Sure? Click" : "Reset only", seasonArm == 2 ? 1f : 0f, RED);
+        chip(g, "send", new int[]{cx + cw - 12 - bw, y2 + 16, bw, 18}, seasonArm == 1 ? "Sure? Click" : "End season", seasonArm == 1 ? 1f : 0f, RED);
+        int cwid = (cw - 24 - 5 * 4) / 6;
+        for (int k = 0; k < 6; k++) {
+            boolean on = (seasonMask & (1 << k)) != 0;
+            chip(g, "sw" + k, new int[]{cx + 12 + k * (cwid + 4), y2 + 38, cwid, 16}, SEASON_WHAT[k], on ? 1f : 0f, cAccent2);
+        }
+        int rows = seasonRowsPerPage(), pages = Math.max(1, (seasonRows.size() + rows - 1) / rows);
+        seasonPage = clampi(seasonPage, 0, pages - 1);
+        bold(g, "Past seasons (" + seasonRows.size() + ")", cx + 10, y2 + 67, TEXT);
+        String pg = (seasonPage + 1) + "/" + pages;
+        text(g, pg, cx + cw - 50 - field_22793.method_1727(pg), y2 + 67, muted());
+        chip(g, "sprev", new int[]{cx + cw - 46, y2 + 64, 18, 16}, "<", 0, cAccent);
+        chip(g, "snext", new int[]{cx + cw - 24, y2 + 64, 18, 16}, ">", 0, cAccent);
+        if (seasonRows.isEmpty()) {
+            text(g, "No finished seasons yet", cx + 12, y2 + 84, muted());
+            return;
+        }
+        dev.esscodes.Seasons.Past sel = null;
+        for (int i = 0; i < rows; i++) {
+            int idx = seasonPage * rows + i;
+            if (idx >= seasonRows.size()) break;
+            dev.esscodes.Seasons.Past p = seasonRows.get(idx);
+            boolean on = p.number() == seasonSel;
+            int ry = y2 + 80 + i * 18;
+            round(g, cx + 8, ry, cw - 16, 16, alpha(on ? cAccent : cAccent2, on ? 0.18f : 0.06f));
+            text(g, fit("#" + p.number() + "  " + p.name(), cw / 3), cx + 14, ry + 4, TEXT);
+            String when = sday(p.start()) + " - " + sday(p.end());
+            text(g, fit(when, cw / 3), cx + 14 + cw / 3 + 6, ry + 4, muted());
+            String v = p.hasBalance() ? dev.esscodes.BalanceTracker.compact(p.endBalance()) : "no balance";
+            text(g, v, cx + cw - 14 - field_22793.method_1727(v), ry + 4, p.hasBalance() ? GREEN : muted());
+        }
+        for (dev.esscodes.Seasons.Past p : seasonRows) if (p.number() == seasonSel) sel = p;
+        int dy = bottom - 56;
+        round(g, cx + 8, dy, cw - 16, 48, alpha(cAccent2, 0.08f));
+        if (sel == null) {
+            text(g, "Click a season to see its details", cx + 16, dy + 20, muted());
+        } else {
+            bold(g, fit("#" + sel.number() + "  " + sel.name(), cw - 32), cx + 16, dy + 5, TEXT);
+            text(g, fit(sday(sel.start()) + " - " + sday(sel.end()) + "   |   " + sel.points() + " readings   |   " + sel.auctions() + " auction items", cw - 32), cx + 16, dy + 18, muted());
+            if (sel.hasBalance()) {
+                text(g, fit("Started " + dev.esscodes.BalanceTracker.compact(sel.startBalance()) + "   Ended " + dev.esscodes.BalanceTracker.compact(sel.endBalance())
+                        + "   Peak " + dev.esscodes.BalanceTracker.compact(sel.peak()) + "   Gained " + sgain(sel.endBalance() - sel.startBalance()), cw - 32), cx + 16, dy + 31, GREEN);
+            } else {
+                text(g, "No balance was recorded", cx + 16, dy + 31, muted());
+            }
+        }
+    }
+
+    private void initSeasonStart() {
+        java.util.List<dev.esscodes.BalanceTracker.Point> h = dev.esscodes.BalanceTracker.snapshot();
+        if (!h.isEmpty()) seasonStartBal = h.get(0).v;
     }
 
     // ---- server tab: balance / auction data is kept separately for every server ----
@@ -1586,6 +1738,7 @@ public class ToggleScreen extends class_437 {
             case T_PLAYERS -> "Refresh list";
             case T_VOICE -> "Refresh list";
             case T_GOAL -> "Add goal";
+            case T_SEASON -> seasonArm == 1 ? "Confirm end season" : "End season";
             case T_SERVER -> "Refresh list";
             case T_SETTINGS -> setChip == 8 ? "Save and use theme" : setChip == 2 ? "Reset display" : "Save settings";
             case T_TRAIN -> trainPage == P_CPS ? "Reset CPS" : trainPage == P_REACT ? "Reset reaction" : trainPage == P_BURST ? "Reset burst" : ((trainPage == P_HOT ? hotRunning : trainPage == P_TRACK ? trackRunning : trainPage == P_MEM ? memRunning : aimRunning) ? "Stop" : "Start round");
@@ -1610,6 +1763,7 @@ public class ToggleScreen extends class_437 {
             case T_VOICE -> method_25426();
             case T_TRAIN -> trainAction();
             case T_GOAL -> addGoal();
+            case T_SEASON -> seasonEnd();
             case T_SERVER -> method_25426();
             case T_SETTINGS -> {
                 if (setChip == 8) ctSave();
@@ -1930,6 +2084,23 @@ public class ToggleScreen extends class_437 {
              "..#=+========#..",
              "..############..",
              ".....######.....",
+             "................"},
+            // 12 season (calendar)
+            {"................",
+             "...#........#...",
+             "..############..",
+             "..############..",
+             "..#==========#..",
+             "..#=#==#==#==#..",
+             "..#==========#..",
+             "..#=#==#==#==#..",
+             "..#==========#..",
+             "..#=#==#==+==#..",
+             "..#==========#..",
+             "..############..",
+             "................",
+             "................",
+             "................",
              "................"}
     };
 
@@ -2025,6 +2196,7 @@ public class ToggleScreen extends class_437 {
                 case T_VOICE -> drawVoice(g);
                 case T_TRAIN -> drawTrain(g);
             case T_GOAL -> drawGoal(g, mx, my);
+            case T_SEASON -> drawSeason(g, mx, my);
             case T_SERVER -> drawServer(g);
                 case T_SETTINGS -> drawSettings(g);
                 default -> drawTrims(g, mx, my);
