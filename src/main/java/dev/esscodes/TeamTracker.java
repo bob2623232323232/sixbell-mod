@@ -22,6 +22,10 @@ public final class TeamTracker {
     }
 
     private static Map<String, List<P>> hist = new HashMap<>();
+    /** The teammates of the server you are on. Every server has its own list (servers/<address>/teammates.json). */
+    private static List<String> members = new ArrayList<>();
+    /** Teammates already answered since joining this server (Once mode). */
+    private static final Set<String> checked = new HashSet<>();
     private static String pending;
     private static long pendingAt, nextAt, lastSave;
     private static boolean dirty;
@@ -37,18 +41,34 @@ public final class TeamTracker {
     public static void load() {
         Type type = new TypeToken<HashMap<String, List<P>>>() {}.getType();
         hist = Store.load(Store.srv("team.json"), type, new HashMap<>());
+        Type lt = new TypeToken<ArrayList<String>>() {}.getType();
+        boolean had = Store.exists(Store.srv("teammates.json"));
+        members = new ArrayList<>(Store.<List<String>>load(Store.srv("teammates.json"), lt, new ArrayList<String>()));
+        Config c = Config.get();
+        // Old versions had one team for every server. The first server you join afterwards inherits it, once.
+        if (!had && Store.serverKey != null && !c.teammates.isEmpty()) {
+            for (String n : c.teammates) members.add(n);
+            c.teammates.clear();
+            Config.save();
+            Store.save(Store.srv("teammates.json"), members);
+        }
+        checked.clear();
+        pending = null;
+        cursor = 0;
     }
 
     public static void save() {
         Store.save(Store.srv("team.json"), hist);
+        Store.save(Store.srv("teammates.json"), members);
     }
 
     private static String key(String n) {
         return n.toLowerCase(Locale.ROOT);
     }
 
+    /** The teammates for the server you are on (a live list: add and remove through add() / remove()). */
     public static List<String> members() {
-        return Config.get().teammates;
+        return members;
     }
 
     public static void add(String name) {
@@ -59,7 +79,7 @@ public final class TeamTracker {
         }
         for (String n : members()) if (n.equalsIgnoreCase(name)) return;
         members().add(name);
-        Config.save();
+        Store.save(Store.srv("teammates.json"), members);
         nextAt = 0;
         status = "Added " + name;
     }
@@ -67,7 +87,7 @@ public final class TeamTracker {
     public static void remove(String name) {
         members().removeIf(n -> n.equalsIgnoreCase(name));
         hist.remove(key(name));
-        Config.save();
+        checked.remove(key(name));
         save();
     }
 
@@ -84,6 +104,7 @@ public final class TeamTracker {
     }
 
     public static void refreshNow() {
+        checked.clear();
         off = false;
         misses = 0;
         nextAt = 0;
@@ -111,6 +132,7 @@ public final class TeamTracker {
             off = false;
             misses = 0;
             pending = null;
+            checked.clear();
             nextAt = now + 6000;
         }
         // The server has no /bal at all (or we never got a reply): leave it alone.
@@ -128,8 +150,18 @@ public final class TeamTracker {
         }
         if (pending != null || now < nextAt) return;
         // stay out of the way of our own /bal so the replies don't get mixed up
-        if (Config.get().balEnabled && BalanceTracker.secondsUntilNext() <= 2) return;
-        String name = m.get(Math.floorMod(cursor++, m.size()));
+        if (Config.get().balMode == 0 && BalanceTracker.secondsUntilNext() <= 2) return;
+        String name = null;
+        for (int tries = 0; tries < m.size(); tries++) {
+            String cand = m.get(Math.floorMod(cursor++, m.size()));
+            if (Config.get().teamOnce && checked.contains(key(cand))) continue; // Once: everybody who already answered is skipped
+            name = cand;
+            break;
+        }
+        if (name == null) {
+            status = "All teammates checked (once per join)";
+            return;
+        }
         String cmd = Config.get().teamBalCommand.replace("{name}", name).trim();
         if (cmd.startsWith("/")) cmd = cmd.substring(1);
         mc.field_1724.field_3944.method_45730(cmd);
@@ -163,6 +195,7 @@ public final class TeamTracker {
         if (h.isEmpty() || h.get(h.size() - 1).v != v) h.add(new P(System.currentTimeMillis(), v));
         if (h.size() > 5000) h.remove(0);
         misses = 0;
+        checked.add(key(pending));
         status = "Updated " + pending;
         pending = null;
         dirty = true;
