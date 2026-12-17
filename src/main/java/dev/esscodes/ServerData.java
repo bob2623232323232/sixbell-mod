@@ -1,107 +1,89 @@
 package dev.esscodes;
 
-import com.google.gson.reflect.TypeToken;
-import net.minecraft.class_310;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
-import java.util.stream.Stream;
+import net.minecraft.class_310;
+import net.minecraft.class_327;
+import net.minecraft.class_332;
 
-/**
- * Keeps balance / auction / team / combo data separate for every server, so joining a small server
- * after a big one never shows the big server's numbers. Data lives in config/esscodes/servers/&lt;address&gt;/.
- */
-public final class ServerData {
-    public record Info(String key, double balance, boolean hasBalance, int points, long lastTime) {}
-
-    private ServerData() {}
-
-    public static String currentKey() {
-        return Store.serverKey;
+/** Small always-on money readout in a screen corner, with pop-ups for what you just gained or spent. */
+public final class MoneyHud {
+    private static final class Toast {
+        double delta;
+        long born;
     }
 
-    /** Turns a server address into a safe folder name: lowercase, no default port. */
-    static String clean(String addr) {
-        String a = addr == null ? "" : addr.trim().toLowerCase(Locale.ROOT);
-        if (a.endsWith(":25565")) a = a.substring(0, a.length() - 6);
-        a = a.replaceAll("[^a-z0-9._-]+", "_");
-        return a.isEmpty() ? "unknown" : a;
-    }
+    private static final List<Toast> toasts = new ArrayList<>();
+    private static double shown = Double.NaN;
+    private static long lastFrame;
 
-    private static String keyOf(class_310 mc) {
-        if (mc.field_1687 == null) return null;          // no world: stay on whatever we had
-        net.minecraft.class_642 si = mc.method_1558();   // current server entry, null in single player
-        if (si == null) return mc.method_1496() ? "singleplayer" : "unknown";
-        return clean(si.field_3761);
-    }
+    private MoneyHud() {}
 
-    /** Call every client tick. When you join a different server, the old server's data is saved and the new one's is loaded. */
-    public static void tick(class_310 mc) {
-        String k = keyOf(mc);
-        if (k == null || k.equals(Store.serverKey)) return;
-        if (Store.serverKey != null) {
-            MoneyFiles.writeNow(); // the old server's stats, before its numbers are replaced
-            BalanceTracker.save();
-            AuctionTracker.save();
-            TeamTracker.save();
-            ComboTracker.save();
+    /** Called when /bal shows a different balance than before. */
+    public static synchronized void onChange(double delta) {
+        Config c = Config.get();
+        if (!c.notifEnabled || Math.abs(delta) < Math.max(1, c.notifMin)) return;
+        long now = System.currentTimeMillis();
+        Toast last = toasts.isEmpty() ? null : toasts.get(toasts.size() - 1);
+        if (last != null && now - last.born < 2000 && (last.delta > 0) == (delta > 0)) { // same direction right after: add up
+            last.delta += delta;
+            last.born = now;
+            return;
         }
-        Store.serverKey = k;
-        BalanceTracker.load();
-        AuctionTracker.load();
-        TeamTracker.load();
-        ComboTracker.load();
-        MoneyFiles.touch();
+        Toast t = new Toast();
+        t.delta = delta;
+        t.born = now;
+        toasts.add(t);
+        while (toasts.size() > 4) toasts.remove(0);
     }
 
-    private static Path root() {
-        return Store.dir().resolve("servers");
-    }
+    public static synchronized void render(class_332 g) {
+        Config c = Config.get();
+        class_310 mc = class_310.method_1551();
+        if (!c.hudEnabled || mc.field_1724 == null || mc.field_1755 != null) return;
+        if (BalanceTracker.unavailable() && !BalanceTracker.hasData()) return; // server has no /bal: nothing to show
+        if (!c.balOn() && !BalanceTracker.hasData()) return; // /bal check is off and nothing was ever read here
+        long now = System.currentTimeMillis();
+        double dt = lastFrame == 0 ? 0.016 : Math.min(0.25, (now - lastFrame) / 1000.0);
+        lastFrame = now;
+        class_327 f = mc.field_1772;
+        int sw = mc.method_22683().method_4486(), sh = mc.method_22683().method_4502();
 
-    /** Every server that has saved data, most recently used first. */
-    public static List<Info> list() {
-        List<Info> out = new ArrayList<>();
-        try {
-            if (!Files.isDirectory(root())) return out;
-            try (Stream<Path> st = Files.list(root())) {
-                for (Path d : (Iterable<Path>) st.filter(Files::isDirectory)::iterator) {
-                    String key = d.getFileName().toString();
-                    double bal = 0;
-                    boolean has = false;
-                    int pts = 0;
-                    long last = 0;
-                    try {
-                        Path bf = d.resolve("balance.json");
-                        if (Files.exists(bf)) {
-                            last = Files.getLastModifiedTime(bf).toMillis();
-                            List<BalanceTracker.Point> h = Store.GSON.fromJson(Files.readString(bf), new TypeToken<List<BalanceTracker.Point>>() {}.getType());
-                            if (h != null && !h.isEmpty()) { bal = h.get(h.size() - 1).v; has = true; pts = h.size(); }
-                        }
-                    } catch (Exception ignored) { }
-                    out.add(new Info(key, bal, has, pts, last));
-                }
-            }
-        } catch (Exception ignored) { }
-        out.sort(Comparator.comparingLong(Info::lastTime).reversed());
-        return out;
-    }
+        boolean has = BalanceTracker.hasData();
+        if (has) shown = Double.isNaN(shown) ? BalanceTracker.current() : shown + (BalanceTracker.current() - shown) * Math.min(1, dt * 8);
+        String money = has ? BalanceTracker.money(Math.round(shown)) : "--";
+        double sess = BalanceTracker.session();
+        String sub = "Session " + BalanceTracker.signed(sess);
 
-    /** Deletes a server's saved data. Refuses for the server you are on right now. */
-    public static boolean delete(String key) {
-        if (key == null || key.equals(Store.serverKey) || key.contains("..") || key.contains("/")) return false;
-        try {
-            Path d = root().resolve(key);
-            if (!Files.isDirectory(d)) return false;
-            try (Stream<Path> st = Files.walk(d)) {
-                for (Path p : (Iterable<Path>) st.sorted(Comparator.reverseOrder())::iterator) Files.deleteIfExists(p);
-            }
-            return true;
-        } catch (Exception e) {
-            return false;
+        int w = Math.max(84, Math.max(f.method_1727(money), f.method_1727(sub)) + 18), h = 27;
+        boolean right = c.hudCorner == 1 || c.hudCorner == 3, bottom = c.hudCorner >= 2;
+        int x = right ? sw - w - c.hudOffsetX : c.hudOffsetX;
+        int y = bottom ? sh - h - c.hudOffsetY : c.hudOffsetY;
+
+        Theme.box(g, x, y, w, h, Theme.PANEL_BORDER, Theme.BG_BOT);
+        g.method_25294(x + 3, y + 3, x + 5, y + h - 3, Theme.ACCENT);
+        g.method_25303(f, money, x + 9, y + 5, Theme.TEXT);
+        g.method_25303(f, sub, x + 9, y + 16, sess >= 0 ? Theme.GREEN : Theme.RED);
+
+        long life = Math.max(2, c.notifSeconds) * 1000L;
+        toasts.removeIf(t -> now - t.born > life);
+        int ty = bottom ? y - 16 : y + h + 4;
+        for (int i = toasts.size() - 1; i >= 0; i--) {
+            Toast t = toasts.get(i);
+            long age = now - t.born;
+            double in = Math.min(1, age / 220.0), out = Math.min(1, (life - age) / 500.0);
+            int alpha = (int) (255 * Math.min(in, out));
+            if (alpha < 12) continue;
+            boolean gain = t.delta > 0;
+            String msg = gain ? BalanceTracker.signed(t.delta) + " gained" : BalanceTracker.signed(t.delta) + " spent";
+            int tw = f.method_1727(msg) + 14;
+            int slide = (int) ((1 - in) * 14) * (right ? 1 : -1);
+            int tx = (right ? sw - tw - c.hudOffsetX : c.hudOffsetX) + slide;
+            int col = gain ? Theme.GREEN : Theme.RED;
+            g.method_25294(tx, ty, tx + tw, ty + 14, Theme.a(Theme.BG_BOT, Math.min(0xE6, alpha)));
+            g.method_25294(tx, ty, tx + 2, ty + 14, Theme.a(col, alpha));
+            g.method_25303(f, msg, tx + 7, ty + 3, Theme.a(col, alpha));
+            ty += bottom ? -16 : 16;
         }
     }
 }
