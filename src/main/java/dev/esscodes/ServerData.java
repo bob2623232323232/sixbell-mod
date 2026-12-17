@@ -44,6 +44,7 @@ public final class ServerData {
         String k = keyOf(mc);
         if (k == null || k.equals(Store.serverKey)) return;
         if (Store.serverKey != null) {
+            MoneyFiles.writeNow(); // the old server's stats, before its numbers are replaced
             BalanceTracker.save();
             AuctionTracker.save();
             TeamTracker.save();
@@ -54,6 +55,7 @@ public final class ServerData {
         AuctionTracker.load();
         TeamTracker.load();
         ComboTracker.load();
+        MoneyFiles.touch();
     }
 
     private static Path root() {
