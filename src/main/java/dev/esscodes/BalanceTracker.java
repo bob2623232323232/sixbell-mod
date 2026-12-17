@@ -39,6 +39,10 @@ public final class BalanceTracker {
     private static boolean unavailable;
     private static String unavailableWhy = "";
     private static long hideHereUntil;
+    /** Once mode: this server connection already answered, so no more /bal is sent until you rejoin or press R. */
+    private static boolean answered;
+    /** The R button was pressed: send one /bal now even if the mode is Once (and already answered) or Off. */
+    private static boolean manual;
     private static final Pattern UNKNOWN_CMD = Pattern.compile(
             "(?i)unknown (or incomplete )?command|no such command|command not found|unknown command|that command (does not|doesn't) exist|invalid command|not a valid command");
 
@@ -81,7 +85,16 @@ public final class BalanceTracker {
         unavailable = false;
         misses = 0;
         expecting = false;
+        answered = false;
+        manual = true;
         nextAt = 0;
+    }
+
+    /** A copy of the whole saved history (oldest first). Used by the money files. */
+    public static synchronized List<Point> snapshot() {
+        List<Point> out = new ArrayList<>(history.size());
+        for (Point p : history) out.add(new Point(p.t, p.v));
+        return out;
     }
 
     public static synchronized void tick(class_310 mc) {
@@ -92,7 +105,8 @@ public final class BalanceTracker {
             dirty = false;
             lastSave = now;
         }
-        if (!c.balEnabled || mc.field_1724 == null || mc.method_1562() == null) {
+        if (!c.balOn() && !manual && expecting && now > expectUntil) expecting = false; // an R press that got no answer must not keep listening
+        if ((!c.balOn() && !manual) || mc.field_1724 == null || mc.method_1562() == null) {
             if (mc.field_1724 == null) lastConn = null;
             return;
         }
@@ -103,9 +117,11 @@ public final class BalanceTracker {
             unavailableWhy = "";
             misses = 0;
             expecting = false;
+            answered = false;
             nextAt = now + 4000; // let the server finish sending the join messages first
         }
         if (unavailable) return;
+        if (c.balMode == 1 && answered && !manual) return; // Once: already got this server's balance
         if (expecting && now > expectUntil) {
             expecting = false;
             if (++misses >= 3) { // three silent /bal in a row: this server doesn't have it
@@ -118,7 +134,8 @@ public final class BalanceTracker {
             String cmd = c.balCommand.startsWith("/") ? c.balCommand.substring(1) : c.balCommand;
             expecting = true;
             expectUntil = now + 5000;
-            nextAt = now + Math.max(5, c.balIntervalSeconds) * 1000L;
+            nextAt = now + (c.balMode == 1 ? 8000L : Math.max(5, c.balIntervalSeconds) * 1000L); // Once: retry soon if there was no reply
+            manual = false;
             mc.method_1562().method_45730(cmd);
         }
     }
@@ -161,6 +178,7 @@ public final class BalanceTracker {
             if (v < 0) return false;
             record(v);
             expecting = false;
+            answered = true;
             misses = 0;
             unavailable = false;
             return c.hideBalReply;
@@ -182,6 +200,7 @@ public final class BalanceTracker {
             if (history.size() > 20_000) history.subList(0, history.size() - 20_000).clear();
             dirty = true;
         }
+        MoneyFiles.touch();
     }
 
     // ---- reads for the UI ----
