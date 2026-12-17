@@ -1,6 +1,17 @@
 package dev.packtoggles;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Colour themes for the Sixbell Studios screen. Each theme has a background effect (Kind) drawn by FX.
@@ -37,8 +48,129 @@ public record Theme(String id, String name, String sub, int bg, int card, int li
             new Theme("graphite", "Graphite",  "Dark with a blue edge", 0xFF0F1114, 0xFF1A1D22, 0xFF2A2F37, 0xFF4F8CFF, 0xFFA3C2FF, Kind.GRID)
     );
 
-    /** Every theme: the Studio ones first, then all the Ess Codes ones. */
-    public static final List<Theme> ALL = essThemes(BASE);
+    /** The themes that come with the mod: the Studio ones first, then all the Ess Codes ones. */
+    private static final List<Theme> BUILT_IN = essThemes(BASE);
+
+    /** Themes the player made in Settings > Custom (config/sixbell-themes.json). */
+    private static final List<Theme> CUSTOM = new ArrayList<>();
+    private static final Path CUSTOM_FILE = FabricLoader.getInstance().getConfigDir().resolve("sixbell-themes.json");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    public static final String CUSTOM_PREFIX = "custom_";
+
+    /** Every theme the picker shows: the player's own first, then the built-in ones. */
+    public static List<Theme> ALL = BUILT_IN;
+
+    static {
+        loadCustom();
+        rebuild();
+    }
+
+    private static void rebuild() {
+        List<Theme> all = new ArrayList<>(CUSTOM);
+        all.addAll(BUILT_IN);
+        ALL = java.util.Collections.unmodifiableList(all);
+    }
+
+    public boolean custom() { return id.startsWith(CUSTOM_PREFIX); }
+
+    public static int customCount() { return CUSTOM.size(); }
+
+    public static List<Theme> customs() { return java.util.Collections.unmodifiableList(CUSTOM); }
+
+    private static String hex(int c) { return String.format(Locale.ROOT, "%06X", c & 0xFFFFFF); }
+
+    /** "#RRGGBB", "RRGGBB" or "RGB" -> opaque ARGB colour, or -1 if it isn't a colour. */
+    public static int parseHex(String s) {
+        if (s == null) return -1;
+        s = s.trim();
+        if (s.startsWith("#")) s = s.substring(1);
+        if (s.length() == 3) s = "" + s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+        if (s.length() != 6) return -1;
+        try {
+            return 0xFF000000 | Integer.parseInt(s, 16);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static void loadCustom() {
+        try {
+            if (!Files.exists(CUSTOM_FILE)) return;
+            JsonObject o = JsonParser.parseString(Files.readString(CUSTOM_FILE)).getAsJsonObject();
+            if (!o.has("themes")) return;
+            for (var e : o.getAsJsonArray("themes")) {
+                JsonObject j = e.getAsJsonObject();
+                int bg = parseHex(j.get("bg").getAsString()), card = parseHex(j.get("card").getAsString()), line = parseHex(j.get("line").getAsString());
+                int a = parseHex(j.get("accent").getAsString()), a2 = parseHex(j.get("accent2").getAsString());
+                if (bg < 0 || card < 0 || line < 0 || a < 0 || a2 < 0) continue;
+                Kind k = Kind.NONE;
+                try { k = Kind.valueOf(j.get("kind").getAsString()); } catch (Exception ignored) { }
+                String name = j.get("name").getAsString();
+                CUSTOM.add(new Theme(j.get("id").getAsString(), name, "Custom theme", bg, card, line, a, a2, k));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void saveCustom() {
+        try {
+            JsonObject o = new JsonObject();
+            JsonArray a = new JsonArray();
+            for (Theme t : CUSTOM) {
+                JsonObject j = new JsonObject();
+                j.addProperty("id", t.id);
+                j.addProperty("name", t.name);
+                j.addProperty("bg", hex(t.bg));
+                j.addProperty("card", hex(t.card));
+                j.addProperty("line", hex(t.line));
+                j.addProperty("accent", hex(t.accent));
+                j.addProperty("accent2", hex(t.accent2));
+                j.addProperty("kind", t.kind.name());
+                a.add(j);
+            }
+            o.add("themes", a);
+            Files.writeString(CUSTOM_FILE, GSON.toJson(o));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Makes (or, for the same name, replaces) a custom theme and saves it. Returns it. */
+    public static Theme saveCustom(String name, int bg, int card, int line, int accent, int accent2, Kind kind) {
+        name = name == null ? "" : name.trim();
+        if (name.isEmpty()) name = "My theme";
+        if (name.length() > 24) name = name.substring(0, 24);
+        String slug = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+        Theme t = new Theme(CUSTOM_PREFIX + slug, name, "Custom theme", 0xFF000000 | bg, 0xFF000000 | card, 0xFF000000 | line, 0xFF000000 | accent, 0xFF000000 | accent2, kind);
+        CUSTOM.removeIf(x -> x.id.equals(t.id));
+        CUSTOM.add(0, t);
+        saveCustom();
+        rebuild();
+        return t;
+    }
+
+    public static void deleteCustom(String id) {
+        if (CUSTOM.removeIf(x -> x.id.equalsIgnoreCase(id))) {
+            saveCustom();
+            rebuild();
+        }
+    }
+
+    /** One line you can paste to a friend: SBT1;name;bg;card;line;accent;accent2;effect */
+    public static String code(Theme t) {
+        return "SBT1;" + t.name.replace(';', ' ') + ";" + hex(t.bg) + ";" + hex(t.card) + ";" + hex(t.line) + ";" + hex(t.accent) + ";" + hex(t.accent2) + ";" + t.kind.name();
+    }
+
+    /** Reads a code made by code(). Returns null if it isn't one. Nothing is saved. */
+    public static Theme fromCode(String s) {
+        if (s == null) return null;
+        String[] p = s.trim().split(";");
+        if (p.length != 8 || !p[0].equals("SBT1")) return null;
+        int bg = parseHex(p[2]), card = parseHex(p[3]), line = parseHex(p[4]), a = parseHex(p[5]), a2 = parseHex(p[6]);
+        if (bg < 0 || card < 0 || line < 0 || a < 0 || a2 < 0) return null;
+        Kind k;
+        try { k = Kind.valueOf(p[7].trim()); } catch (Exception e) { return null; }
+        return new Theme("custom_draft", p[1].trim(), "Custom theme", bg, card, line, a, a2, k);
+    }
 
     private static int blend(int a, int b, double t) {
         int r = (int) ((a >> 16 & 255) * (1 - t) + (b >> 16 & 255) * t);
@@ -77,6 +209,6 @@ public record Theme(String id, String name, String sub, int bg, int card, int li
     /** Finds a theme by its saved id, falling back to the first one. */
     public static Theme byId(String id) {
         if (id != null) for (Theme t : ALL) if (t.id.equalsIgnoreCase(id.trim())) return t;
-        return ALL.get(0);
+        return BUILT_IN.get(0);
     }
 }
