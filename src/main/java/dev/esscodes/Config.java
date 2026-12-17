@@ -12,13 +12,18 @@ public class Config {
     public static final String DEFAULT_AH_PRICE = "(?i)(?:price|cost|bin|buy)[^0-9$]*\\$?\\s*([0-9][0-9,]*(?:\\.[0-9]+)?[kmbt]?)(?![a-z])";
 
     // ---- Balance tracker ----
+    /** Old on/off switch. Only read once to migrate old saves to balMode (see get()). */
     public boolean balEnabled = true;
+    /** How often /bal is sent: 0 = Auto (every balIntervalSeconds), 1 = Once per server join, 2 = Off (only the R button asks). */
+    public int balMode = 0;
     public String balCommand = "bal";
     /** Group 1 must be the number. */
     public String balRegex = DEFAULT_BAL_REGEX;
     public int balIntervalSeconds = 30;
     public boolean hideBalReply = true;
     public double goal = 50000;
+    /** Write the readable stats + history files into the "money" folder of the game folder. */
+    public boolean moneyFiles = true;
 
     // ---- Money HUD + notifications ----
     public boolean hudEnabled = true;
@@ -59,7 +64,10 @@ public class Config {
     // ---- Team ----
     /** Master switch for the team balance updater. Off = no /bal <name> commands are sent. */
     public boolean teamEnabled = true;
+    /** Old global teammate list. Teammates are saved per server now (TeamTracker); this is only read once to migrate. */
     public List<String> teammates = new ArrayList<>();
+    /** Ask for each teammate's balance once per server join instead of every teamIntervalSeconds. */
+    public boolean teamOnce = false;
     /** {name} is replaced with the teammate's name. */
     public String teamBalCommand = "bal {name}";
     /** Every teammate gets checked once per this many seconds. */
@@ -103,6 +111,9 @@ public class Config {
     /** Bumped when the money / auction defaults change (DonutSMP formats). */
     public int moneyV = 0;
 
+    /** True while the /bal check is allowed to run by itself (Auto or Once). */
+    public boolean balOn() { return balMode != 2; }
+
     private static Config instance;
 
     public static Config get() {
@@ -112,6 +123,11 @@ public class Config {
                 instance.moneyV = 1;
                 if (OLD_BAL_REGEX.equals(instance.balRegex)) instance.balRegex = DEFAULT_BAL_REGEX;
                 if (OLD_AH_PRICE.equals(instance.ahPriceRegex)) instance.ahPriceRegex = DEFAULT_AH_PRICE;
+                Store.save("config.json", instance);
+            }
+            if (instance.moneyV < 2) { // the old "Track balance" switch became the Auto / Once / Off mode
+                instance.moneyV = 2;
+                if (!instance.balEnabled) instance.balMode = 2;
                 Store.save("config.json", instance);
             }
             if (instance.bankLayoutV < 2) { // old saves: deconvert = left click the anvil, like Pyra Insights
