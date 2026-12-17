@@ -3,6 +3,21 @@
 Client-side Fabric mod: one panel (RIGHT SHIFT) with money / combo / team / auction trackers,
 a 3D armor-trim preview, Discord bot + chat bridge, players, voice chat info and training.
 
+## What's new in 1.2.0
+- **/bal check: Auto / Once / Off.** Settings > Money > *Balance check*. *Auto* asks every few seconds (as before), *Once* asks one time each time you join a
+  server, *Off* never sends it. The **R** button on Overview always reads your balance once, whatever the mode. Teammates have *Only check once per join* too (Settings > Team).
+- **Goals follow your money.** New goals are `$ live` by default: their progress is your balance on the server you made them on (targets like `5m`, `250k`).
+  Click the `$` on a goal to make it a manual counter again. The Overview ring follows your nearest unfinished `$` goal.
+- **Teams are per server.** Every server keeps its own teammates (`config/esscodes/servers/<server>/teammates.json`). The team you had before moves to the
+  first server you join after updating.
+- **Custom themes.** Settings > Custom: pick the 5 colours (hex) and a background effect, watch the whole panel change live, then *Save and use theme*.
+  Your themes show first in Settings > Theme. *Copy code* / *Paste code* shares a theme as one line (`SBT1;...`).
+- **`money` folder.** The game folder now gets `money/` with `all-servers.txt`, one stats file per server (balance, today, 7 / 30 days, peak, low, total gained and spent,
+  biggest gain, team, goals) and a `-history.csv` with every reading. Switch it off in Settings > Money > *Save money files*.
+- **New icons**: every tab icon redrawn as a clean 16x16 set, plus a new mod icon.
+- **Settings reworked**: Money page (balance mode, HUD, goal), Trackers page (auction + combo), Team page, a *Reset display settings* button, and the bottom button
+  now saves settings (or saves the theme on the Custom page).
+
 ## What's new in 1.1.3 (and 1.1.2, 1.1.1)
 - **No /bal? It stops.** If a server says "unknown command" for `/bal` (or never answers it 3 times in a row), the balance
   and teammate trackers stop sending commands and the money HUD hides. The state resets when you join another server, and
