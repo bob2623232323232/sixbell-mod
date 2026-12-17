@@ -35,6 +35,14 @@ final class Store {
         return p;
     }
 
+    static boolean exists(String name) {
+        try {
+            return Files.exists(dir().resolve(name));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     static <T> T load(String name, Type type, T fallback) {
         try {
             Path f = dir().resolve(name);
