@@ -43,6 +43,8 @@ public class EssCodesClient implements ClientModInitializer {
             ComboTracker.tick(mc);
             AuctionTracker.tick(mc);
             TeamTracker.tick(mc);
+            dev.packtoggles.Goals.tick();
+            MoneyFiles.tick();
         });
 
         // Runs for every system/game chat line. Returning false hides the line (used for our own /bal replies).
@@ -61,6 +63,8 @@ public class EssCodesClient implements ClientModInitializer {
         });
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
+            MoneyFiles.writeNow();
+            dev.packtoggles.Goals.flush();
             Config.save();
             BalanceTracker.save();
             ComboTracker.save();
