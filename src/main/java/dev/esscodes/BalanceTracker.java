@@ -90,6 +90,34 @@ public final class BalanceTracker {
         nextAt = 0;
     }
 
+    /**
+     * Readings a rewind to {@code cutoff} keeps: everything since then, plus the last reading from before it
+     * (the balance you had when the season started, so "gained this season" stays right).
+     */
+    private static List<Point> keptSince(long cutoff) {
+        int base = -1;
+        for (int i = 0; i < history.size(); i++) if (history.get(i).t < cutoff) base = i;
+        List<Point> out = new ArrayList<>();
+        for (int i = 0; i < history.size(); i++) if (history.get(i).t >= cutoff || i == base) out.add(history.get(i));
+        return out;
+    }
+
+    /** How many readings a rewind to {@code cutoff} would remove. */
+    public static synchronized int cutBefore(long cutoff) {
+        return history.size() - keptSince(cutoff).size();
+    }
+
+    /** Removes the readings from before {@code cutoff} (see keptSince). Returns how many went. */
+    public static synchronized int trimBefore(long cutoff) {
+        List<Point> keep = keptSince(cutoff);
+        int cut = history.size() - keep.size();
+        if (cut > 0) {
+            history = new ArrayList<>(keep);
+            dirty = true;
+        }
+        return cut;
+    }
+
     /** A copy of the whole saved history (oldest first). Used by the money files. */
     public static synchronized List<Point> snapshot() {
         List<Point> out = new ArrayList<>(history.size());
