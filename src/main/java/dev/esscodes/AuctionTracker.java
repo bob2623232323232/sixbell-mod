@@ -70,6 +70,33 @@ public final class AuctionTracker {
         return items.size();
     }
 
+    /** How many items have no listing from {@code cutoff} onwards (a rewind to then would remove them). */
+    public static int cutBefore(long cutoff) {
+        int n = 0;
+        for (Item it : items.values()) {
+            boolean any = false;
+            for (Sale s : it.seen) if (s.t >= cutoff) { any = true; break; }
+            if (!any) n++;
+        }
+        return n;
+    }
+
+    /** Drops every recorded listing from before {@code cutoff}, and the items left with none. Returns how many items went. */
+    public static int trimBefore(long cutoff) {
+        int gone = 0;
+        for (java.util.Iterator<Item> i = items.values().iterator(); i.hasNext(); ) {
+            Item it = i.next();
+            it.seen.removeIf(s -> s.t < cutoff);
+            if (it.seen.isEmpty()) {
+                i.remove();
+                live.remove(it.name);
+                gone++;
+            }
+        }
+        dirty = true;
+        return gone;
+    }
+
     public static void clear() {
         items.clear();
         live.clear();
