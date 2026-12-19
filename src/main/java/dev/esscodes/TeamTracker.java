@@ -62,6 +62,40 @@ public final class TeamTracker {
         Store.save(Store.srv("teammates.json"), members);
     }
 
+    /** Teammate readings a rewind to {@code cutoff} would remove (each teammate keeps their last reading from before it as a baseline). */
+    public static int cutBefore(long cutoff) {
+        int n = 0;
+        for (List<P> l : hist.values()) n += l.size() - keptSince(l, cutoff).size();
+        return n;
+    }
+
+    /** All saved teammate readings. */
+    public static int points() {
+        int n = 0;
+        for (List<P> l : hist.values()) n += l.size();
+        return n;
+    }
+
+    private static List<P> keptSince(List<P> l, long cutoff) {
+        int base = -1;
+        for (int i = 0; i < l.size(); i++) if (l.get(i).t < cutoff) base = i;
+        List<P> out = new ArrayList<>();
+        for (int i = 0; i < l.size(); i++) if (l.get(i).t >= cutoff || i == base) out.add(l.get(i));
+        return out;
+    }
+
+    /** Removes teammate readings from before {@code cutoff}. Returns how many went. */
+    public static int trimBefore(long cutoff) {
+        int cut = 0;
+        for (Map.Entry<String, List<P>> e : hist.entrySet()) {
+            List<P> keep = keptSince(e.getValue(), cutoff);
+            cut += e.getValue().size() - keep.size();
+            e.setValue(new ArrayList<>(keep));
+        }
+        dirty = true;
+        return cut;
+    }
+
     private static String key(String n) {
         return n.toLowerCase(Locale.ROOT);
     }
