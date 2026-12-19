@@ -832,11 +832,35 @@ public class ToggleScreen extends class_437 {
     private static final String[] SEASON_WHAT = {"Balance", "Auctions", "Team", "Combo", "Goals", "Roster"};
     private long seasonArmAt;
     private double seasonStartBal = Double.NaN;
+    // rewind page: go back to a point in time, keep what happened since
+    private static int seasonView = 0; // 0 = seasons, 1 = rewind
+    private static int rewindPreset = 2;
+    private static String rewindText = "";
+    private static final String[] REWIND_LABEL = {"24h", "3d", "7d", "14d", "30d"};
+    private static final long[] REWIND_MS = {86_400_000L, 3 * 86_400_000L, 7 * 86_400_000L, 14 * 86_400_000L, 30 * 86_400_000L};
+    private class_342 rewindBox;
+    private dev.esscodes.Seasons.Rewind rewindPrev;
+    private boolean rewindUndo;
+    private static final java.time.format.DateTimeFormatter SEASON_TIME_FMT = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a").withZone(java.time.ZoneId.systemDefault());
     private static final java.time.format.DateTimeFormatter SEASON_FMT = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy").withZone(java.time.ZoneId.systemDefault());
 
     private static String sday(long t) { return t <= 0 ? "?" : SEASON_FMT.format(java.time.Instant.ofEpochMilli(t)); }
 
     private static String sgain(double d) { return (d >= 0 ? "+" : "-") + dev.esscodes.BalanceTracker.compact(Math.abs(d)); }
+
+    /** How far back the rewind goes in ms: the custom box if it has text (-1 if unreadable), else the chosen preset. */
+    private long rewindSpan() {
+        if (!rewindText.isBlank()) return dev.esscodes.Seasons.parseSpan(rewindText);
+        return REWIND_MS[rewindPreset];
+    }
+
+    private void rewindRefresh() {
+        long span = rewindSpan();
+        rewindPrev = span > 0 ? dev.esscodes.Seasons.previewRewind(System.currentTimeMillis() - span) : null;
+        rewindUndo = dev.esscodes.Seasons.hasUndo();
+    }
+
+    private int rewindBtnY(int y2) { return Math.max(y2 + 100, Math.min(y2 + 128, bottom - 24)); }
 
     private int seasonRowsPerPage() { return Math.max(1, (bottom - (top + 68 + 80) - 64) / 18); }
 
@@ -846,15 +870,31 @@ public class ToggleScreen extends class_437 {
         long now = System.currentTimeMillis();
         if (dev.esscodes.Seasons.current() == null) { status = class_2561.method_43470("Join a server first"); return; }
         if (kind == 2 && seasonMask == 0) { status = class_2561.method_43470("Pick something to reset first"); return; }
+        long span = kind == 3 ? rewindSpan() : 0;
+        if (kind == 3 && span <= 0) { status = class_2561.method_43470("Can't read that time. Try 10d, 36h or 2w"); return; }
+        if (kind == 3 && seasonMask == 0) { status = class_2561.method_43470("Pick something to rewind first"); return; }
+        if (kind == 4 && !dev.esscodes.Seasons.hasUndo()) { status = class_2561.method_43470("Nothing to undo yet"); return; }
         if (seasonArm != kind || now - seasonArmAt > 6000) {
             seasonArm = kind;
             seasonArmAt = now;
-            status = class_2561.method_43470(kind == 1
-                    ? "Click again to end this season. Everything is archived, the ticked items start fresh."
-                    : "Click again to reset the ticked items. This is NOT archived.");
+            status = class_2561.method_43470(switch (kind) {
+                case 1 -> "Click again to end this season. Everything is archived, the ticked items start fresh.";
+                case 3 -> "Click again to rewind to " + SEASON_TIME_FMT.format(java.time.Instant.ofEpochMilli(now - span)) + ". Older data is cut (a backup is kept).";
+                case 4 -> "Click again to undo the last rewind. Anything recorded since is lost.";
+                default -> "Click again to reset the ticked items. This is NOT archived.";
+            });
             return;
         }
         seasonArm = 0;
+        if (kind == 3 || kind == 4) {
+            String e2 = kind == 3 ? dev.esscodes.Seasons.rewindTo(now - span, seasonMask) : dev.esscodes.Seasons.undoRewind();
+            status = class_2561.method_43470(e2 != null ? e2 : kind == 3
+                    ? "Rewound to " + SEASON_TIME_FMT.format(java.time.Instant.ofEpochMilli(now - span)) + ". Use Undo rewind to go back."
+                    : "Rewind undone");
+            if (e2 == null) seasonSel = -1;
+            method_25426();
+            return;
+        }
         String err = kind == 1 ? dev.esscodes.Seasons.endSeason(seasonNextName, seasonMask) : dev.esscodes.Seasons.reset(seasonMask);
         if (err != null) { status = class_2561.method_43470(err); return; }
         if (kind == 1) {
@@ -876,7 +916,13 @@ public class ToggleScreen extends class_437 {
         if (!h.isEmpty()) seasonStartBal = h.get(0).v;
         int rows = seasonRowsPerPage(), pages = Math.max(1, (seasonRows.size() + rows - 1) / rows);
         seasonPage = clampi(seasonPage, 0, pages - 1);
+        seasonNameBox = null;
+        rewindBox = null;
+        int vw = 56;
+        hit("sv0", cx + cw - 12 - 2 * vw - 4, top + 4, vw, 14, () -> { seasonView = 0; seasonArm = 0; method_25426(); });
+        hit("sv1", cx + cw - 12 - vw, top + 4, vw, 14, () -> { seasonView = 1; seasonArm = 0; method_25426(); });
         int y2 = top + 68, bw = 84;
+        if (seasonView == 1) { initRewind(y2); return; }
         seasonNameBox = makeBox(cx + 12, y2 + 16, cw - 24 - 2 * bw - 8, seasonNextName, s -> seasonNextName = s, false);
         seasonNameBox.method_47404(class_2561.method_43470("Name for the next season (optional)"));
         hit("send", cx + cw - 12 - bw, y2 + 16, bw, 18, () -> seasonAct(1));
@@ -896,6 +942,68 @@ public class ToggleScreen extends class_437 {
         }
     }
 
+    private void initRewind(int y2) {
+        rewindRefresh();
+        int bxw = 66, gap = 4, pcw = (cw - 24 - bxw - 5 * gap) / 5;
+        for (int k = 0; k < 5; k++) {
+            final int i = k;
+            hit("rw" + k, cx + 12 + k * (pcw + gap), y2 + 30, pcw, 18, () -> { rewindPreset = i; rewindText = ""; seasonArm = 0; method_25426(); });
+        }
+        rewindBox = makeBox(cx + 12 + 5 * (pcw + gap), y2 + 30, bxw, rewindText, s -> { rewindText = s; seasonArm = 0; rewindRefresh(); }, false);
+        rewindBox.method_47404(class_2561.method_43470("10d / 36h"));
+        int cwid = (cw - 24 - 5 * 4) / 6;
+        for (int k = 0; k < 6; k++) {
+            final int bit = 1 << k;
+            hit("sw" + k, cx + 12 + k * (cwid + 4), y2 + 64, cwid, 16, () -> { seasonMask ^= bit; seasonArm = 0; });
+        }
+        int bw = 86, by = rewindBtnY(y2);
+        hit("rgo", cx + cw - 12 - bw, by, bw, 18, () -> seasonAct(3));
+        hit("rundo", cx + cw - 12 - 2 * bw - 4, by, bw, 18, () -> seasonAct(4));
+    }
+
+    private void rewindLine(class_332 g, int y, boolean ticked, String label, String value) {
+        String s = label + ":  " + value + (ticked ? "" : "   (not ticked, stays as is)");
+        text(g, fit(s, cw - 24), cx + 12, y, ticked ? TEXT : muted());
+    }
+
+    private void drawRewind(class_332 g, int mx, int my, int y2) {
+        card(g, cx, y2, cw, bottom - y2);
+        bold(g, "Rewind to a point in time", cx + 10, y2 + 4, TEXT);
+        text(g, fit("Keeps everything since then, cuts older data. A backup is saved first.", cw - 24), cx + 12, y2 + 16, muted());
+        long span = rewindSpan();
+        boolean custom = !rewindText.isBlank();
+        int bxw = 66, gap = 4, pcw = (cw - 24 - bxw - 5 * gap) / 5;
+        for (int k = 0; k < 5; k++)
+            chip(g, "rw" + k, new int[]{cx + 12 + k * (pcw + gap), y2 + 30, pcw, 18}, REWIND_LABEL[k], !custom && rewindPreset == k ? 1f : 0f, cAccent);
+        if (rewindBox != null) field(g, rewindBox, cx + 12 + 5 * (pcw + gap), y2 + 30, bxw, "", mx, my);
+        if (span > 0) {
+            long at = System.currentTimeMillis() - span;
+            text(g, fit("Season start becomes " + SEASON_TIME_FMT.format(java.time.Instant.ofEpochMilli(at)), cw - 24), cx + 12, y2 + 53, TEXT);
+        } else {
+            text(g, fit("Can't read that time. Try 10d, 36h or 2w", cw - 24), cx + 12, y2 + 53, RED);
+        }
+        int cwid = (cw - 24 - 5 * 4) / 6;
+        for (int k = 0; k < 6; k++) {
+            boolean on = (seasonMask & (1 << k)) != 0;
+            chip(g, "sw" + k, new int[]{cx + 12 + k * (cwid + 4), y2 + 64, cwid, 16}, SEASON_WHAT[k], on ? 1f : 0f, cAccent2);
+        }
+        if (span > 0 && rewindPrev != null) {
+            dev.esscodes.Seasons.Rewind p = rewindPrev;
+            rewindLine(g, y2 + 86, (seasonMask & dev.esscodes.Seasons.BALANCE) != 0, "Balance", p.balKept() + " readings kept, " + p.balCut() + " cut");
+            rewindLine(g, y2 + 97, (seasonMask & dev.esscodes.Seasons.AUCTIONS) != 0, "Auctions", p.aucKept() + " items kept, " + p.aucCut() + " removed");
+            rewindLine(g, y2 + 108, (seasonMask & dev.esscodes.Seasons.TEAM) != 0, "Team", p.teamKept() + " readings kept, " + p.teamCut() + " cut");
+            StringBuilder undated = new StringBuilder();
+            if ((seasonMask & dev.esscodes.Seasons.COMBO) != 0) undated.append("Combo");
+            if ((seasonMask & dev.esscodes.Seasons.GOALS) != 0) undated.append(undated.length() > 0 ? ", " : "").append("Goals");
+            if ((seasonMask & dev.esscodes.Seasons.ROSTER) != 0) undated.append(undated.length() > 0 ? ", " : "").append("Roster");
+            if (undated.length() > 0) text(g, fit("Can't be dated, so reset to zero: " + undated, cw - 24), cx + 12, y2 + 119, AMBER);
+        }
+        if (seasonArm != 0 && System.currentTimeMillis() - seasonArmAt > 6000) seasonArm = 0;
+        int bw = 86, by = rewindBtnY(y2);
+        chip(g, "rundo", new int[]{cx + cw - 12 - 2 * bw - 4, by, bw, 18}, seasonArm == 4 ? "Sure? Click" : "Undo rewind", seasonArm == 4 ? 1f : 0f, RED);
+        chip(g, "rgo", new int[]{cx + cw - 12 - bw, by, bw, 18}, seasonArm == 3 ? "Sure? Click" : "Rewind", seasonArm == 3 ? 1f : 0f, RED);
+    }
+
     private void drawSeason(class_332 g, int mx, int my) {
         dev.esscodes.Seasons.Current cur = dev.esscodes.Seasons.current();
         card(g, cx, top, cw, 62);
@@ -913,7 +1021,11 @@ public class ToggleScreen extends class_437 {
             String gain = has && !Double.isNaN(seasonStartBal) ? "   |   This season: " + sgain(dev.esscodes.BalanceTracker.current() - seasonStartBal) : "";
             text(g, fit("Balance: " + b + gain + "   |   " + dev.esscodes.BalanceTracker.points() + " readings   |   " + dev.esscodes.AuctionTracker.count() + " auction items", cw - 24), cx + 12, top + 46, GREEN);
         }
+        int vw = 56;
+        chip(g, "sv0", new int[]{cx + cw - 12 - 2 * vw - 4, top + 4, vw, 14}, "Seasons", seasonView == 0 ? 1f : 0f, cAccent);
+        chip(g, "sv1", new int[]{cx + cw - 12 - vw, top + 4, vw, 14}, "Rewind", seasonView == 1 ? 1f : 0f, cAccent);
         int y2 = top + 68;
+        if (seasonView == 1) { drawRewind(g, mx, my, y2); return; }
         card(g, cx, y2, cw, bottom - y2);
         bold(g, "Reset / end season  (tick what to reset)", cx + 10, y2 + 4, TEXT);
         int bw = 84;
@@ -1738,7 +1850,7 @@ public class ToggleScreen extends class_437 {
             case T_PLAYERS -> "Refresh list";
             case T_VOICE -> "Refresh list";
             case T_GOAL -> "Add goal";
-            case T_SEASON -> seasonArm == 1 ? "Confirm end season" : "End season";
+            case T_SEASON -> seasonView == 1 ? (seasonArm == 3 ? "Confirm rewind" : "Rewind") : seasonArm == 1 ? "Confirm end season" : "End season";
             case T_SERVER -> "Refresh list";
             case T_SETTINGS -> setChip == 8 ? "Save and use theme" : setChip == 2 ? "Reset display" : "Save settings";
             case T_TRAIN -> trainPage == P_CPS ? "Reset CPS" : trainPage == P_REACT ? "Reset reaction" : trainPage == P_BURST ? "Reset burst" : ((trainPage == P_HOT ? hotRunning : trainPage == P_TRACK ? trackRunning : trainPage == P_MEM ? memRunning : aimRunning) ? "Stop" : "Start round");
@@ -1763,7 +1875,7 @@ public class ToggleScreen extends class_437 {
             case T_VOICE -> method_25426();
             case T_TRAIN -> trainAction();
             case T_GOAL -> addGoal();
-            case T_SEASON -> seasonEnd();
+            case T_SEASON -> { if (seasonView == 1) seasonAct(3); else seasonEnd(); }
             case T_SERVER -> method_25426();
             case T_SETTINGS -> {
                 if (setChip == 8) ctSave();
