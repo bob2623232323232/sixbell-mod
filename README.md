@@ -3,6 +3,14 @@
 Client-side Fabric mod: one panel (RIGHT SHIFT) with money / combo / team / auction trackers,
 a 3D armor-trim preview, Discord bot + chat bridge, players, voice chat info and training.
 
+## Season tab: Rewind
+- **Rewind to a point in time.** Season tab > *Rewind* (top right). Pick 24h / 3d / 7d / 14d / 30d, or type your own (`10d`, `36h`, `2w`),
+  and the server's data is cut back to that moment: balance, auction and teammate readings from before it are removed, newer ones stay,
+  and the season start moves to that time (so "day N" and "This season" are right). Tick what to include; it shows how much stays and goes first.
+  Combo, Goals and Roster have no dates, so if ticked they reset to zero.
+- **Undo rewind.** Every rewind saves a backup first (`servers/<server>/rewind-backups/`, last 5 kept); *Undo rewind* puts the data back as it was
+  just before (anything recorded since is lost; goals are not part of it).
+
 ## What's new in 1.2.0
 - **/bal check: Auto / Once / Off.** Settings > Money > *Balance check*. *Auto* asks every few seconds (as before), *Once* asks one time each time you join a
   server, *Off* never sends it. The **R** button on Overview always reads your balance once, whatever the mode. Teammates have *Only check once per join* too (Settings > Team).
