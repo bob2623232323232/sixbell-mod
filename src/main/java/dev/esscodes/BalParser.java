@@ -24,7 +24,17 @@ public final class BalParser {
     private static final Pattern BROADCAST = Pattern.compile(
             "(?i)\\b(giveaway|jackpot|lottery|raffle|bounty|prize|reward|vote|voting|sale|discount|win)\\b");
 
+    private static final Pattern COMBAT = Pattern.compile("(?i)\\b(combat|combat[- ]?tag(ged)?|pvp[- ]?tag(ged)?)\\b");
+    private static final Pattern NO_COMMAND = Pattern.compile("(?i)\\b(commands?|do that|use that|use this)\\b");
+    private static final Pattern REFUSED = Pattern.compile("(?i)(can ?not|can't|not allowed|disabled|blocked|may not|no commands)");
+
     private BalParser() {}
+
+    /** True if the server is saying a command was refused because you are in combat. */
+    static boolean isCombatBlock(String line) {
+        String s = line.replaceAll("\u00a7.", "");
+        return !s.startsWith("<") && COMBAT.matcher(s).find() && NO_COMMAND.matcher(s).find() && REFUSED.matcher(s).find();
+    }
 
     /** "1,250", "105K", "3.2m" to a number, or -1. */
     static double amount(String s) {

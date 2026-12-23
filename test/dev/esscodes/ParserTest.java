@@ -19,6 +19,12 @@ public class ParserTest {
         bal("SALE! Ranks only $5", Double.NaN);
         bal("You paid Alex $50", Double.NaN);
 
+        for (String s : new String[]{"You can't use commands in combat!", "You cannot use this command while combat tagged",
+                "Commands are disabled during combat", "You can't do that while in combat"})
+            if (!BalParser.isCombatBlock(s)) throw new AssertionError("combat block: " + s);
+        for (String s : new String[]{"<Alex> you can't use commands in combat", "You are now in combat", "Balance: $5"})
+            if (BalParser.isCombatBlock(s)) throw new AssertionError("not a block: " + s);
+
         Path d = Files.createTempDirectory("safe");
         Path f = d.resolve("a.json");
         SafeFiles.write(f, "one");

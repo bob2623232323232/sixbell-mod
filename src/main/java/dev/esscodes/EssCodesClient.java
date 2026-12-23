@@ -44,7 +44,6 @@ public class EssCodesClient implements ClientModInitializer {
             }
             ServerData.tick(mc);
             BalanceTracker.tick(mc);
-            ComboTracker.tick(mc);
             AuctionTracker.tick(mc);
             TeamTracker.tick(mc);
             dev.packtoggles.Goals.tick();
@@ -66,7 +65,7 @@ public class EssCodesClient implements ClientModInitializer {
 
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.method_8608() && player == class_310.method_1551().field_1724 && entity instanceof class_1309) {
-                ComboTracker.hit();
+                
             }
             return class_1269.field_5811;
         });
