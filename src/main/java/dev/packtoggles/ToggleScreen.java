@@ -243,6 +243,12 @@ public class ToggleScreen extends class_437 {
         DiscordBot.lockToken = getb(p, "dc.lock", false);
         DiscordBot.autoConnect = getb(p, "dc.auto", true);
         Fun.on = getb(p, "fun.on", true);
+        DiscordBot.upMoney = getb(p, "dc.up.money", false);
+        DiscordBot.upDeals = getb(p, "dc.up.deals", false);
+        DiscordBot.upGoals = getb(p, "dc.up.goals", false);
+        DiscordBot.upEvery = clampi(geti(p, "dc.up.every", 0), 0, 60);
+        DiscordBot.upPct = clampi(geti(p, "dc.up.pct", 20), 5, 90);
+        DiscordBot.upMin = Math.max(1, geti(p, "dc.up.min", 1000));
         if (!oldToken.isEmpty()) savePrefs(); // moves the token out
     }
 
@@ -284,6 +290,12 @@ public class ToggleScreen extends class_437 {
         p.setProperty("dc.lock", "" + DiscordBot.lockToken);
         p.setProperty("dc.auto", "" + DiscordBot.autoConnect);
         p.setProperty("fun.on", "" + Fun.on);
+        p.setProperty("dc.up.money", "" + DiscordBot.upMoney);
+        p.setProperty("dc.up.deals", "" + DiscordBot.upDeals);
+        p.setProperty("dc.up.goals", "" + DiscordBot.upGoals);
+        p.setProperty("dc.up.every", "" + DiscordBot.upEvery);
+        p.setProperty("dc.up.pct", "" + DiscordBot.upPct);
+        p.setProperty("dc.up.min", "" + DiscordBot.upMin);
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             p.store(out, "Sixbell Studios settings");
             dev.esscodes.SafeFiles.write(prefsPath(), out.toByteArray());
@@ -741,7 +753,7 @@ public class ToggleScreen extends class_437 {
 
 
     // ---- discord tab: Bot / Chat / Options / Fun pages ----
-    private static final String[] DISC_PAGES = {"Bot", "Chat", "Options", "Fun"};
+    private static final String[] DISC_PAGES = {"Bot", "Chat", "Options", "Fun", "Updates"};
 
     private void initDiscordTab() {
         int chipX = cx + 8;
@@ -752,7 +764,7 @@ public class ToggleScreen extends class_437 {
             chipX += w + 4;
         }
         top += 22;
-        try { if (discPage == 0) initDiscord(); else if (discPage == 1) initChat(); else if (discPage == 2) initOptions(); else initFun(); } finally { top -= 22; }
+        try { if (discPage == 0) initDiscord(); else if (discPage == 1) initChat(); else if (discPage == 2) initOptions(); else if (discPage == 3) initFun(); else initUpdates(); } finally { top -= 22; }
     }
 
     private void drawDiscordTab(class_332 g, int mx, int my) {
@@ -765,7 +777,7 @@ public class ToggleScreen extends class_437 {
             chipX += w + 4;
         }
         top += 22;
-        try { if (discPage == 0) drawDiscord(g, mx, my); else if (discPage == 1) drawChat(g, mx, my); else if (discPage == 2) drawOptions(g); else drawFun(g); } finally { top -= 22; }
+        try { if (discPage == 0) drawDiscord(g, mx, my); else if (discPage == 1) drawChat(g, mx, my); else if (discPage == 2) drawOptions(g); else if (discPage == 3) drawFun(g); else drawUpdates(g); } finally { top -= 22; }
     }
 
     // ---- voice chat tab (needs the Simple Voice Chat mod to tell who has it) ----
@@ -1752,6 +1764,64 @@ public class ToggleScreen extends class_437 {
         text(g, fit("Auto connect starts the bot when you join a world.", lw - 20), cx + 10, top + 78, muted());
     }
 
+    // ---- discord updates page: what the bot posts on its own ----
+    private static final int[] UP_EVERY = {0, 15, 30, 60};
+    private static final long[] UP_MIN = {1, 1_000, 10_000, 100_000, 1_000_000};
+    private static final int[] UP_PCT = {10, 20, 30, 50};
+
+    private void initUpdates() {
+        int lw = discLeftW(), fx0 = cx + 12, fw = lw - 24;
+        hit("opt40", cx + 6, top + 24, lw - 12, 16, () -> { DiscordBot.upMoney = !DiscordBot.upMoney; savePrefs(); });
+        hit("opt41", cx + 6, top + 42, lw - 12, 16, () -> { DiscordBot.upDeals = !DiscordBot.upDeals; savePrefs(); });
+        hit("opt42", cx + 6, top + 60, lw - 12, 16, () -> { DiscordBot.upGoals = !DiscordBot.upGoals; savePrefs(); });
+        hit("upevery", fx0, top + 84, fw, 18, () -> {
+            int i = 0;
+            while (i < UP_EVERY.length && UP_EVERY[i] != DiscordBot.upEvery) i++;
+            DiscordBot.upEvery = UP_EVERY[(i + 1) % UP_EVERY.length];
+            savePrefs();
+        });
+        hit("upmin", fx0, top + 106, fw, 18, () -> {
+            int i = 0;
+            while (i < UP_MIN.length && UP_MIN[i] != DiscordBot.upMin) i++;
+            DiscordBot.upMin = UP_MIN[(i + 1) % UP_MIN.length];
+            savePrefs();
+        });
+        hit("uppct", fx0, top + 128, fw, 18, () -> {
+            int i = 0;
+            while (i < UP_PCT.length && UP_PCT[i] != DiscordBot.upPct) i++;
+            DiscordBot.upPct = UP_PCT[(i + 1) % UP_PCT.length];
+            savePrefs();
+        });
+    }
+
+    private void sendUpdate() {
+        DiscordBot.sendText(Reports.summary());
+        status = class_2561.method_43470(DiscordBot.isRunning() ? "Sending an update..." : "Sending an update (the bot is offline)");
+    }
+
+    private void drawUpdates(class_332 g) {
+        int lw = discLeftW(), fx0 = cx + 12, fw = lw - 24;
+        card(g, cx, top, lw, bottom - top);
+        bold(g, "Post to Discord when", cx + 10, top + 8, TEXT);
+        optionRow(g, 40, cx + 6, top + 24, lw - 12, "My money changes", null, DiscordBot.upMoney);
+        optionRow(g, 41, cx + 6, top + 42, lw - 12, "A cheap /ah listing shows", null, DiscordBot.upDeals);
+        optionRow(g, 42, cx + 6, top + 60, lw - 12, "I reach a goal", null, DiscordBot.upGoals);
+        String every = DiscordBot.upEvery == 0 ? "off" : "every " + DiscordBot.upEvery + " min";
+        chip(g, "upevery", new int[]{fx0, top + 84, fw, 18}, "Summary: " + every, 0, cAccent);
+        chip(g, "upmin", new int[]{fx0, top + 106, fw, 18}, "Money change: " + dev.esscodes.BalanceTracker.compact(DiscordBot.upMin) + "+", 0, cAccent);
+        chip(g, "uppct", new int[]{fx0, top + 128, fw, 18}, "Cheap means " + DiscordBot.upPct + "% under", 0, cAccent);
+
+        int rx = cx + lw + 8, rw = cw - lw - 8;
+        card(g, rx, top, rw, bottom - top);
+        bold(g, "Ask any time", rx + 10, top + 8, TEXT);
+        String[] help = {"/bal  balance and today's gain", "/team  team balances", "/price  what an item sells for",
+                "/deals  cheap listings now", "/goal  goal progress"};
+        for (int i = 0; i < help.length; i++) text(g, fit(help[i], rw - 20), rx + 10, top + 24 + i * 11, cAccent2);
+        text(g, fit("Updates go to your main channel.", rw - 20), rx + 10, top + 88, muted());
+        text(g, fit("Keep Minecraft open and connected.", rw - 20), rx + 10, top + 99, muted());
+        text(g, fit("Prices come from /ah pages you view.", rw - 20), rx + 10, top + 110, muted());
+    }
+
     // ---- discord fun page ----
     private void initFun() {
         int lw = discLeftW(), fx0 = cx + 12, fw = lw - 24;
@@ -1879,7 +1949,7 @@ public class ToggleScreen extends class_437 {
             case T_TEAM -> "Refresh team";
             case T_AUCTIONS -> "Clear listings";
             case T_TRIMS -> "Copy /give command";
-            case T_DISCORD -> discPage == 3 ? "Rate a fit" : discPage == 2 ? "Reset bot options" : discPage == 1 ? "Send chat log now" : (DiscordBot.isRunning() ? "Disconnect bot" : "Connect bot");
+            case T_DISCORD -> discPage == 4 ? "Send update now" : discPage == 3 ? "Rate a fit" : discPage == 2 ? "Reset bot options" : discPage == 1 ? "Send chat log now" : (DiscordBot.isRunning() ? "Disconnect bot" : "Connect bot");
             case T_PLAYERS -> "Refresh list";
             case T_VOICE -> "Refresh list";
             case T_GOAL -> "Add goal";
@@ -1902,7 +1972,8 @@ public class ToggleScreen extends class_437 {
             case T_AUCTIONS -> { dev.esscodes.AuctionTracker.clear(); ahSelected = null; method_25426(); status = class_2561.method_43470("Listings cleared"); }
             case T_TRIMS -> copyGive();
             case T_DISCORD -> {
-                if (discPage == 3) funFit();
+                if (discPage == 4) sendUpdate();
+                else if (discPage == 3) funFit();
                 else if (discPage == 2) { DiscordBot.lockToken = false; DiscordBot.autoConnect = true; savePrefs(); status = class_2561.method_43470("Bot options reset"); }
                 else if (discPage == 1) { ChatBridge.sendLogNow(); status = class_2561.method_43470("Sending the chat log..."); }
                 else if (DiscordBot.isRunning()) DiscordBot.stop(); else { savePrefs(); DiscordBot.start(); }
@@ -1914,7 +1985,7 @@ public class ToggleScreen extends class_437 {
             case T_SEASON -> { if (seasonView == 1) seasonAct(3); else seasonEnd(); }
             case T_SERVER -> method_25426();
             case T_THEMES -> ctSave();
-            case T_SYMBOLS -> { Badges.save(); status = class_2561.method_43470(Badges.on ? "Symbol saved" : "Symbol saved. Turn badges on to show it"); method_25426(); }
+            case T_SYMBOLS -> { Badges.save(); status = class_2561.method_43470("Symbol saved"); method_25426(); }
             case T_BADGES -> { Badges.save(); status = class_2561.method_43470("Checking who has the mod"); method_25426(); }
             case T_SETTINGS -> {
                 if (setChip == 8) ctSave();
@@ -2723,13 +2794,12 @@ public class ToggleScreen extends class_437 {
 
         // setup card
         card(g, cx, by, lw, bh);
-        bold(g, "Setup", cx + 10, by + 7, TEXT);
         if (tokenBox != null) field(g, tokenBox, fx0, by + 24, fw, DiscordBot.lockToken ? "Bot token (locked)" : "Bot token (kept on this PC)", mx, my);
         if (chanBox != null) field(g, chanBox, fx0, by + 54, fw, "Channel link or ID", mx, my);
         int qw = (lw - 24) / 4;
         String[] qk = {"qmake", "qpaste", "qinv", "qhelp"}, ql = {"Make bot", "Paste", "Invite", "Video"};
         for (int i = 0; i < 4; i++) chip(g, qk[i], new int[]{cx + 6 + i * (qw + 4), by + 150, qw, 16}, ql[i], 0, cAccent);
-        if (userBox != null) field(g, userBox, fx0, by + 84, fw, "Only obey this user ID (optional)", mx, my);
+        if (userBox != null) field(g, userBox, fx0, by + 84, fw, "Your user ID (for /bal and /say)", mx, my);
         optionRow(g, 5, cx + 6, by + 110, lw - 12, "Accept / commands", null, DiscordBot.listen);
         optionRow(g, 11, cx + 6, by + 128, lw - 12, "Show Discord chat in game", null, DiscordBot.relay);
 
@@ -2750,8 +2820,8 @@ public class ToggleScreen extends class_437 {
         }
         int hy = bottom - 62;
         g.method_25294(rx + 10, hy - 3, rx + rw - 10, hy - 2, cLine);
-        text(g, fit("/trim /random /set /players", rw - 20), rx + 10, hy + 2, cAccent2);
-        text(g, fit("/run /say /fit /roll /rps /help", rw - 20), rx + 10, hy + 12, cAccent2);
+        text(g, fit("/bal /price /deals /team /goal", rw - 20), rx + 10, hy + 2, cAccent2);
+        text(g, fit("/say /players /trim /fit /help", rw - 20), rx + 10, hy + 12, cAccent2);
         if (chatBox != null) field(g, chatBox, rx + 10, bottom - 28, rw - 20 - 52, "Message to Discord (Enter sends)", mx, my);
         chip(g, "dchat", new int[]{rx + rw - 10 - 48, bottom - 28, 48, 18}, "Send", 0, cAccent);
     }
@@ -3866,7 +3936,7 @@ public class ToggleScreen extends class_437 {
         setSeg(g, "qbm", lx + 8, y0 + 114, f, new String[]{"Auto", "Once", "Off"}, Math.max(0, Math.min(2, c.balMode)), i -> { c.balMode = i; dev.esscodes.Config.save(); });
 
         setHead(g, "Player badge", rx + 8, y0 + 7);
-        setOpt(g, 84, rx + 4, y0 + 22, lw - 8, "Show Sixbell badges", Badges.on, () -> { Badges.on = !Badges.on; Badges.save(); });
+        if (!init) text(g, fit("Your symbol is always on.", f), rx + 8, y0 + 24, TEXT);
         if (init) {
             setBox("Badge server address", rx + 8, y0 + 52, f, Badges.url, v -> { Badges.url = v.trim(); Badges.save(); });
             hit("qsym", rx + 8, y0 + 78, half, 18, Badges::nextSymbol);
@@ -3877,7 +3947,7 @@ public class ToggleScreen extends class_437 {
             chip(g, "qcol", new int[]{rx + 8 + half + 6, y0 + 78, half, 18}, Badges.colorName(), 0f, cAccent);
             text(g, fit(Badges.status, f), rx + 8, y0 + 102, muted());
             setNote(g, "Sends your UUID and a hashed server", rx + 8, y0 + 118, f);
-            setNote(g, "address to that server while on.", rx + 8, y0 + 130, f);
+            setNote(g, "address while one is entered above.", rx + 8, y0 + 130, f);
         }
     }
 
@@ -3895,11 +3965,10 @@ public class ToggleScreen extends class_437 {
 
     private void initBadges() {
         Badges.load();
-        int q = (cw - 16 - 12) / 4;
-        hit("bon", cx + 8, top + 22, q, 18, () -> { Badges.on = !Badges.on; Badges.save(); });
-        hit("bsym", cx + 8 + (q + 4), top + 22, q, 18, Badges::nextSymbol);
-        hit("bcol", cx + 8 + 2 * (q + 4), top + 22, q, 18, Badges::nextColor);
-        hit("bsrv", cx + 8 + 3 * (q + 4), top + 22, q, 18, () -> { setChip = 9; setTab(T_SETTINGS); });
+        int q = (cw - 16 - 8) / 3;
+        hit("bsym", cx + 8, top + 22, q, 18, Badges::nextSymbol);
+        hit("bcol", cx + 8 + (q + 4), top + 22, q, 18, Badges::nextColor);
+        hit("bsrv", cx + 8 + 2 * (q + 4), top + 22, q, 18, () -> { setChip = 9; setTab(T_SETTINGS); });
         hit("bprev", cx + cw - 46, top + 4, 18, 14, () -> badgePage--);
         hit("bnext", cx + cw - 24, top + 4, 18, 14, () -> badgePage++);
     }
@@ -3912,10 +3981,10 @@ public class ToggleScreen extends class_437 {
         bold(g, "Sixbell badges", cx + 8, top + 8, TEXT);
         chip(g, "bprev", new int[]{cx + cw - 46, top + 4, 18, 14}, "<", 0, cAccent);
         chip(g, "bnext", new int[]{cx + cw - 24, top + 4, 18, 14}, ">", 0, cAccent);
-        int q = (cw - 16 - 12) / 4;
-        String[] keys = {"bon", "bsym", "bcol", "bsrv"};
-        String[] labels = {Badges.on ? "On" : "Off", Badges.symbol, Badges.colorName(), "Server"};
-        for (int i = 0; i < 4; i++) chip(g, keys[i], new int[]{cx + 8 + i * (q + 4), top + 22, q, 18}, labels[i], i == 0 && Badges.on ? 1f : 0f, cAccent);
+        int q = (cw - 16 - 8) / 3;
+        String[] keys = {"bsym", "bcol", "bsrv"};
+        String[] labels = {Badges.symbol, Badges.colorName(), "Server"};
+        for (int i = 0; i < 3; i++) chip(g, keys[i], new int[]{cx + 8 + i * (q + 4), top + 22, q, 18}, labels[i], 0f, cAccent);
         text(g, fit(Badges.status, cw - 16), cx + 8, top + 46, muted());
         if (all.isEmpty()) { text(g, "Join a world or server to see players", cx + 8, top + 62, muted()); return; }
         for (int i = 0; i < rows; i++) {
@@ -3951,7 +4020,6 @@ public class ToggleScreen extends class_437 {
             final int c = CT_PALETTE[i] & 0xFFFFFF;
             hit("scol" + i, rx + 8 + (i % 6) * (f / 6), top + 60 + (i / 6) * 20, f / 6 - 2, 18, () -> { Badges.color = c; Badges.save(); method_25426(); });
         }
-        hit("son", cx + 8, top + 156, f, 18, () -> { Badges.on = !Badges.on; Badges.save(); });
     }
 
     private void drawSymbols(class_332 g, int mx, int my) {
@@ -3971,7 +4039,6 @@ public class ToggleScreen extends class_437 {
             if ((CT_PALETTE[i] & 0xFFFFFF) == Badges.color) g.method_25294(x - 1, y - 1, x + f / 6 - 1, y + 19, TEXT);
             g.method_25294(x, y, x + f / 6 - 2, y + 18, CT_PALETTE[i]);
         }
-        chip(g, "son", new int[]{cx + 8, top + 156, f, 18}, Badges.on ? "Badges: on" : "Badges: off", Badges.on ? 1f : 0f, cAccent);
         text(g, "Preview", rx + 8, top + 108, muted());
         class_2561 preview = class_2561.method_43473()
                 .method_10852(class_2561.method_43470(Badges.symbol + " ").method_54663(Badges.color))

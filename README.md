@@ -3,6 +3,11 @@
 Client-side Fabric mod: one panel (RIGHT SHIFT) with money / team / auction trackers,
 a 3D armor-trim preview, goals, Discord bot + chat bridge, badges and custom themes.
 
+## What's new in 1.6.0
+- **Discord bot:** `/bal`, `/team`, `/price <item>`, `/deals` and `/goal`. Money commands need your user ID and only you see the reply.
+- **Automatic updates** (Discord > Updates): money changes, cheap `/ah` listings, goals reached and a summary every 15, 30 or 60 minutes. Off until you switch them on.
+- **Name symbol:** yours is always on. Other people see it only when a badge server address is set, and nothing is sent without one.
+
 ## What's new in 1.5.5
 - Updated the mod's description to match what is in it.
 
@@ -33,12 +38,12 @@ a 3D armor-trim preview, goals, Discord bot + chat bridge, badges and custom the
 - **Custom themes:** *Surprise me*, *Match accent* and clickable colour swatches.
 - **Easy bot setup:** Discord > Bot: *Make bot*, *Paste*, *Invite*, *Video*. The channel box accepts a copied channel link.
 - **Settings > Quick:** the common switches on one page.
-- **Player badges:** see who else uses Sixbell Studios (name tag, tab list, Players tab). Off by default.
+- **Player badges:** see who else uses Sixbell Studios (name tag, tab list).
 
 ### Badge server (one time, free)
 1. Cloudflare dashboard > Workers & Pages > create a Worker, paste `server/worker.js`, deploy.
 2. Storage & Databases > D1 > create a database, then bind it to the Worker with the variable name `DB`.
-3. In game: Settings > Quick, paste the Worker address and switch *Show Sixbell badges* on. Friends do the same with the same address.
+3. In game: Settings > Quick, paste the Worker address. Friends do the same with the same address.
 
 The server trusts whatever UUID it is sent, so treat badges as decoration, not proof.
 
