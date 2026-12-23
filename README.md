@@ -1,7 +1,10 @@
 # Sixbell Studios
 
-Client-side Fabric mod: one panel (RIGHT SHIFT) with money / combo / team / auction trackers,
-a 3D armor-trim preview, Discord bot + chat bridge, players, voice chat info and training.
+Client-side Fabric mod: one panel (RIGHT SHIFT) with money / team / auction trackers,
+a 3D armor-trim preview, goals, Discord bot + chat bridge, badges and custom themes.
+
+## What's new in 1.5.5
+- Updated the mod's description to match what is in it.
 
 ## What's new in 1.5.4
 - The balance check no longer switches itself off when the server blocks commands in combat. It tries again.
