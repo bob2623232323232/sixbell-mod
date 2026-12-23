@@ -11,12 +11,7 @@ shot() { import -window root "shots/$1.png"; }
 for i in $(seq 90); do grep -q "textures/atlas/gui" game.log && break; sleep 5; done
 sleep 25
 click 538 462; shot a-options
-click 800 194; shot b-controls
+click 796 248; shot b-controls
 click 800 98; shot c-keybinds
 xdotool mousemove 640 360; for i in $(seq 80); do xdotool click 5; sleep 0.05; done; sleep 4; shot d-keybinds-bottom
-key Escape; key Escape; key Escape; shot e-title
-click 640 296
-click 480 688; sleep 45
-key Shift_R
-for n in $(seq -w 1 10); do shot "tab-$n"; key Next; done
 pkill -f KnotClient || true
