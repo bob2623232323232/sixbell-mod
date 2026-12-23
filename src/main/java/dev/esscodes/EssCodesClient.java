@@ -45,6 +45,8 @@ public class EssCodesClient implements ClientModInitializer {
             TeamTracker.tick(mc);
             dev.packtoggles.Goals.tick();
             MoneyFiles.tick();
+            dev.packtoggles.Keybinds.tick(mc);
+            dev.packtoggles.Badges.tick(mc);
         });
 
         // Runs for every system/game chat line. Returning false hides the line (used for our own /bal replies).
