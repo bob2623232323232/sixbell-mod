@@ -51,8 +51,11 @@ public class EssCodesClient implements ClientModInitializer {
 
         // Runs for every system/game chat line. Returning false hides the line (used for our own /bal replies).
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
-            if (overlay) return true;
             String s = message.getString();
+            if (overlay) { // some servers answer /bal above the hotbar: read it, never hide it
+                BalanceTracker.onChat(s);
+                return true;
+            }
             if (TeamTracker.onChat(s)) return false;
             return !BalanceTracker.onChat(s);
         });
