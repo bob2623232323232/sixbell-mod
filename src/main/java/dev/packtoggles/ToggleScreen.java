@@ -4028,25 +4028,17 @@ public class ToggleScreen extends class_437 {
         g.method_27535(field_22793, preview, rx + 16, top + 128, 0xFFFFFFFF);
     }
 
+    /** A hotkey from Keybinds: 0 balance, 1 team, 2 bot, 3 money HUD. */
     static void runKey(class_310 mc, int action) {
-        int[] open = {T_OVERVIEW, T_TRIMS, T_DISCORD, T_GOAL, T_SETTINGS};
-        if (action < open.length) {
-            ToggleScreen s = new ToggleScreen(null);
-            s.tab = open[action];
-            mc.method_1507(s);
-            return;
-        }
         String msg = null;
         switch (action) {
-            case 5 -> { dev.esscodes.BalanceTracker.refreshNow(); msg = "Asked for your balance"; }
-            case 6 -> { dev.esscodes.TeamTracker.refreshNow(); msg = "Checking your teammates"; }
-            case 7 -> { mc.field_1774.method_1455(giveCommand()); msg = "Trim /give copied"; }
-            case 8 -> { DiscordBot.sendText(loadoutText()); msg = "Sending your trim to Discord"; }
-            case 9 -> {
+            case 0 -> { dev.esscodes.BalanceTracker.refreshNow(); msg = "Asked for your balance"; }
+            case 1 -> { dev.esscodes.TeamTracker.refreshNow(); msg = "Checking your teammates"; }
+            case 2 -> {
                 if (DiscordBot.isRunning()) { DiscordBot.stop(); msg = "Bot disconnected"; }
                 else { DiscordBot.start(); msg = DiscordBot.isRunning() ? "Connecting the bot" : "Set up the bot on the Discord tab first"; }
             }
-            case 10 -> {
+            case 3 -> {
                 dev.esscodes.Config c = dev.esscodes.Config.get();
                 c.hudEnabled = !c.hudEnabled;
                 dev.esscodes.Config.save();

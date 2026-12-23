@@ -13,8 +13,7 @@ import java.nio.file.Path;
 
 /** Hotkeys, listed in Minecraft's Options > Controls > Key Binds under "Sixbell Studios". Unset until the player picks keys. */
 public final class Keybinds {
-    private static final String[] IDS = {"overview", "trims", "discord", "goals", "settings",
-            "balance", "team", "give", "sendtrim", "bot", "hud"};
+    private static final String[] IDS = {"balance", "team", "bot", "hud"};
     private static final class_304[] BINDS = new class_304[IDS.length];
 
     private Keybinds() {}
