@@ -13,5 +13,5 @@ sleep 25
 click 538 462; shot a-options
 click 796 248; shot b-controls
 click 800 98; shot c-keybinds
-xdotool mousemove 640 360; for i in $(seq 80); do xdotool click 5; sleep 0.05; done; sleep 4; shot d-keybinds-bottom
+xdotool mousemove 640 360; for i in $(seq 400); do xdotool click 5; sleep 0.05; done; sleep 4; shot d-keybinds-bottom
 pkill -f KnotClient || true
