@@ -3,6 +3,10 @@
 Client-side Fabric mod: one panel (RIGHT SHIFT) with money / combo / team / auction trackers,
 a 3D armor-trim preview, Discord bot + chat bridge, players, voice chat info and training.
 
+## What's new in 1.5.2
+- Removed the Players, Voice Chat, Training, Season, Server, Keybinds and Symbols tabs.
+- Hotkeys are now in Options > Controls > Key Binds, under Sixbell Studios.
+
 ## What's new in 1.5.1
 - Saves can no longer leave a half-written file. A file that won't load is kept as `*.broken-<time>`.
 - Money adverts (giveaways, sales, votes...) are no longer read as your balance.
