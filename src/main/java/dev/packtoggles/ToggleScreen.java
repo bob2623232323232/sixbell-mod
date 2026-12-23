@@ -106,6 +106,7 @@ public class ToggleScreen extends class_437 {
     private final class_437 parent;
     private final FX fx = new FX();
     private final Map<String, Float> eased = new HashMap<>();
+    private int ctSel = 3;
     private final Map<String, class_4185> hits = new HashMap<>();
     private int tab = 0, setChip = 9;
     private float openT = 0, tabT = 1;
