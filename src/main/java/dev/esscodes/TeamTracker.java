@@ -196,7 +196,7 @@ public final class TeamTracker {
         }
         String cmd = Config.get().teamBalCommand.replace("{name}", name).trim();
         if (cmd.startsWith("/")) cmd = cmd.substring(1);
-        mc.field_1724.field_3944.method_45730(cmd);
+        BalanceTracker.sendOwn(mc, cmd);
         pending = name;
         pendingAt = now;
         nextAt = now + Math.max(5, Config.get().teamIntervalSeconds) * 1000L / m.size();
@@ -206,6 +206,7 @@ public final class TeamTracker {
     public static boolean onChat(String s) {
         if (pending == null) return false;
         if (BalanceTracker.isUnknownCommand(s)) {
+            if (BalanceTracker.playerJustSentCommand()) return false;
             pending = null;
             off = true;
             status = "Paused: this server has no team balance command";

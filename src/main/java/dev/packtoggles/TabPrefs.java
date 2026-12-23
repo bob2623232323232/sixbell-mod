@@ -27,6 +27,7 @@ public final class TabPrefs {
             JsonObject o = JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
             if (o.has("hidden")) o.getAsJsonArray("hidden").forEach(e -> HIDDEN.add(e.getAsString()));
         } catch (Exception ignored) {
+            dev.esscodes.SafeFiles.keepBroken(FILE);
         }
     }
 
@@ -43,7 +44,7 @@ public final class TabPrefs {
             JsonArray a = new JsonArray();
             HIDDEN.stream().sorted().forEach(a::add);
             o.add("hidden", a);
-            Files.writeString(FILE, new Gson().toJson(o));
+            dev.esscodes.SafeFiles.write(FILE, new Gson().toJson(o));
         } catch (Exception ignored) {
         }
     }

@@ -60,6 +60,7 @@ public final class Badges {
             if (o.has("text")) symbol = clean(o.get("text").getAsString());
             if (o.has("rgb")) color = o.get("rgb").getAsInt() & 0xFFFFFF;
         } catch (Exception ignored) {
+            dev.esscodes.SafeFiles.keepBroken(FILE);
         }
     }
 
@@ -70,7 +71,7 @@ public final class Badges {
             o.addProperty("url", url);
             o.addProperty("text", symbol);
             o.addProperty("rgb", color);
-            Files.writeString(FILE, o.toString());
+            dev.esscodes.SafeFiles.write(FILE, o.toString());
         } catch (Exception ignored) {
         }
         wait = 0; // tell the server soon

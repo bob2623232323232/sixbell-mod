@@ -104,7 +104,8 @@ public record Theme(String id, String name, String sub, int bg, int card, int li
                 int a = parseHex(j.get("accent").getAsString()), a2 = parseHex(j.get("accent2").getAsString());
                 if (bg < 0 || card < 0 || line < 0 || a < 0 || a2 < 0) continue;
                 Kind k = Kind.NONE;
-                try { k = Kind.valueOf(j.get("kind").getAsString()); } catch (Exception ignored) { }
+                try { k = Kind.valueOf(j.get("kind").getAsString()); } catch (Exception ignored) {
+            dev.esscodes.SafeFiles.keepBroken(CUSTOM_FILE); }
                 String name = j.get("name").getAsString();
                 CUSTOM.add(new Theme(j.get("id").getAsString(), name, "Custom theme", bg, card, line, a, a2, k));
             }
@@ -129,7 +130,7 @@ public record Theme(String id, String name, String sub, int bg, int card, int li
                 a.add(j);
             }
             o.add("themes", a);
-            Files.writeString(CUSTOM_FILE, GSON.toJson(o));
+            dev.esscodes.SafeFiles.write(CUSTOM_FILE, GSON.toJson(o));
         } catch (Exception ignored) {
         }
     }

@@ -55,6 +55,7 @@ public final class Goals {
                 LIST.add(gl);
             }
         } catch (Exception ignored) {
+            dev.esscodes.SafeFiles.keepBroken(FILE);
         }
     }
 
@@ -74,7 +75,7 @@ public final class Goals {
                 a.add(j);
             }
             o.add("goals", a);
-            Files.writeString(FILE, GSON.toJson(o));
+            dev.esscodes.SafeFiles.write(FILE, GSON.toJson(o));
         } catch (Exception ignored) {
         }
     }

@@ -20,7 +20,27 @@ public final class BalParser {
     private static final Pattern NOT_A_BALANCE = Pattern.compile(
             "(?i)\\b(paid|pay|sent|send|received|sold|bought|buy|cost|costs|price|won|earned|spent|selling|buying)\\b");
 
+    /** Server adverts that mention money. Not applied when the player set their own reply word. */
+    private static final Pattern BROADCAST = Pattern.compile(
+            "(?i)\\b(giveaway|jackpot|lottery|raffle|bounty|prize|reward|vote|voting|sale|discount|win)\\b");
+
     private BalParser() {}
+
+    /** "1,250", "105K", "3.2m" to a number, or -1. */
+    static double amount(String s) {
+        s = s.toLowerCase(Locale.ROOT).replace(",", "").trim();
+        double mul = 1;
+        if (s.endsWith("k")) mul = 1e3;
+        else if (s.endsWith("m")) mul = 1e6;
+        else if (s.endsWith("b")) mul = 1e9;
+        else if (s.endsWith("t")) mul = 1e12;
+        if (mul != 1) s = s.substring(0, s.length() - 1);
+        try {
+            return Double.parseDouble(s) * mul;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
 
     /**
      * The balance in {@code message}, or NaN if it holds none.
@@ -43,6 +63,7 @@ public final class BalParser {
                 if (m.find(at + want.length()) || m.find(0)) return number(m.group(1));
                 continue;
             }
+            if (BROADCAST.matcher(line).find()) continue;
             boolean labelled = HAS_LABEL.matcher(line).find();
             if (!labelled && NOT_A_BALANCE.matcher(line).find()) continue;
             for (Pattern p : new Pattern[]{SYMBOL_BEFORE, SYMBOL_AFTER, LABEL_BEFORE, LABEL_AFTER}) {
@@ -65,7 +86,7 @@ public final class BalParser {
     private static double number(String s) {
         s = s.toLowerCase(Locale.ROOT).replace("thousand", "k").replace("million", "m")
                 .replace("billion", "b").replace("trillion", "t").replace(" ", "");
-        double v = AuctionTracker.parse(s);
+        double v = amount(s);
         return v < 0 ? Double.NaN : v;
     }
 }

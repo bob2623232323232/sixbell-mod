@@ -33,6 +33,7 @@ public class Config {
             if (o.has("glow")) glow = o.get("glow").getAsBoolean();
             if (o.has("intensity")) intensity = Math.max(0, Math.min(2, o.get("intensity").getAsInt()));
         } catch (Exception e) {
+            dev.esscodes.SafeFiles.keepBroken(FILE);
             PackTogglesClient.LOG.warn("Could not read config", e);
         }
     }
@@ -46,7 +47,7 @@ public class Config {
             o.addProperty("anim", anim);
             o.addProperty("glow", glow);
             o.addProperty("intensity", intensity);
-            Files.writeString(FILE, GSON.toJson(o));
+            dev.esscodes.SafeFiles.write(FILE, GSON.toJson(o));
         } catch (IOException e) {
             PackTogglesClient.LOG.warn("Could not save config", e);
         }

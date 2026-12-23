@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.class_310;
 
 /** Runs /bal on a timer, reads the reply, and keeps a history for the graph and stat cards. */
@@ -39,6 +40,30 @@ public final class BalanceTracker {
     private static boolean unavailable;
     private static String unavailableWhy = "";
     private static long hideHereUntil;
+    /** The command this mod is sending right now, and when the player last sent one of their own. */
+    private static String ownCommand;
+    private static volatile long playerCommandAt;
+
+    /** Call once at start-up. */
+    static void register() {
+        ClientSendMessageEvents.COMMAND.register(command -> {
+            if (!command.equals(ownCommand)) playerCommandAt = System.currentTimeMillis();
+        });
+    }
+
+    static void sendOwn(class_310 mc, String command) {
+        ownCommand = command;
+        try {
+            mc.method_1562().method_45730(command);
+        } finally {
+            ownCommand = null;
+        }
+    }
+
+    /** True if an "unknown command" reply may well be about something the player typed. */
+    static boolean playerJustSentCommand() {
+        return System.currentTimeMillis() - playerCommandAt < 5000;
+    }
     /** This server has answered /bal at least once, so silence later (lag) must not switch the check off. */
     private static boolean everAnswered;
     private static Object lastWorld;
@@ -178,7 +203,7 @@ public final class BalanceTracker {
             expectUntil = now + 5000;
             nextAt = now + (c.balMode == 1 ? 8000L : Math.max(5, c.balIntervalSeconds) * 1000L); // Once: retry soon if there was no reply
             manual = false;
-            mc.method_1562().method_45730(cmd);
+            sendOwn(mc, cmd);
         }
     }
 
@@ -192,6 +217,7 @@ public final class BalanceTracker {
         }
         if (!expecting) return false;
         if (!msg.startsWith("<") && isUnknownCommand(msg)) {
+            if (playerJustSentCommand()) return false; // their typo, not our /bal
             expecting = false;
             unavailable = true;
             unavailableWhy = "This server has no /" + Config.get().balCommand;

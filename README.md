@@ -3,6 +3,15 @@
 Client-side Fabric mod: one panel (RIGHT SHIFT) with money / combo / team / auction trackers,
 a 3D armor-trim preview, Discord bot + chat bridge, players, voice chat info and training.
 
+## What's new in 1.5.1
+- Saves can no longer leave a half-written file. A file that won't load is kept as `*.broken-<time>`.
+- Money adverts (giveaways, sales, votes...) are no longer read as your balance.
+- A mistyped command no longer switches the balance check off.
+- Whispers are no longer uploaded to Discord (`dc.private=true` in `config/trim-studio.properties` to include them).
+- The bot token moved to `config/sixbell-DISCORD-TOKEN-do-not-share.txt`.
+- Badge server: redeploy `server/worker.js`. Optional: add a rate limit binding named `LIMIT`.
+- Removed unused code.
+
 ## What's new in 1.3.0
 - **Keybinds tab:** set your own hotkeys for tabs, balance, team, trim copy, the bot and the money HUD. Esc clears one.
 - **Custom themes:** *Surprise me*, *Match accent* and clickable colour swatches.

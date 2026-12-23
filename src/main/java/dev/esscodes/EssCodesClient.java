@@ -24,6 +24,7 @@ public class EssCodesClient implements ClientModInitializer {
         dev.packtoggles.Config.load();
         dev.packtoggles.ToggleScreen.syncEssTheme();
         BalanceTracker.load();
+        BalanceTracker.register();
         ComboTracker.load();
         AuctionTracker.load();
         TeamTracker.load();

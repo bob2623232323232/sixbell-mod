@@ -209,18 +209,7 @@ public final class AuctionTracker {
     }
 
     static double parse(String s) {
-        s = s.toLowerCase(Locale.ROOT).replace(",", "").trim();
-        double mul = 1;
-        if (s.endsWith("k")) mul = 1e3;
-        else if (s.endsWith("m")) mul = 1e6;
-        else if (s.endsWith("b")) mul = 1e9;
-        else if (s.endsWith("t")) mul = 1e12;
-        if (mul != 1) s = s.substring(0, s.length() - 1);
-        try {
-            return Double.parseDouble(s) * mul;
-        } catch (Exception e) {
-            return -1;
-        }
+        return BalParser.amount(s);
     }
 
     private static int autoSync = -1;

@@ -52,6 +52,8 @@ public final class DiscordBot {
     static volatile boolean listen = true, autoPost = false, relay = false;
     static volatile boolean logChat = false, hourly = false, sayOn = true, chatEmbeds = true;
     static volatile boolean lockToken = false, autoConnect = true;
+    /** Upload whispers too. Only settable by hand: dc.private=true in the settings file. */
+    static volatile boolean logPrivate = false;
 
     private static final String API = "https://discord.com/api/v10";
     private static final String GATEWAY = "wss://gateway.discord.gg/?v=10&encoding=json";
@@ -68,7 +70,7 @@ public final class DiscordBot {
     private static final Deque<String> LOG = new ArrayDeque<>();
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private static final ExecutorService WORKERS = Executors.newFixedThreadPool(3, r -> {
-        Thread t = new Thread(r, "trimstudio-discord-cmd");
+        Thread t = new Thread(r, "sixbell-discord-cmd");
         t.setDaemon(true);
         return t;
     });
@@ -98,10 +100,10 @@ public final class DiscordBot {
         final int my = ++gen;
         status = "Connecting...";
         ChatBridge.ensureStarted();
-        mainThread = new Thread(() -> mainLoop(my), "trimstudio-discord");
+        mainThread = new Thread(() -> mainLoop(my), "sixbell-discord");
         mainThread.setDaemon(true);
         mainThread.start();
-        pollThread = new Thread(() -> pollLoop(my), "trimstudio-discord-poll");
+        pollThread = new Thread(() -> pollLoop(my), "sixbell-discord-poll");
         pollThread.setDaemon(true);
         pollThread.start();
     }
@@ -198,7 +200,7 @@ public final class DiscordBot {
     private static void post(String content) throws Exception { postTo(channelId, content); }
 
     private static void postFileTo(String channel, String content, String name, byte[] data, String mime) throws Exception {
-        String b = "----trimstudio" + System.nanoTime();
+        String b = "----sixbell" + System.nanoTime();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n" + payload(content) + "\r\n").getBytes(StandardCharsets.UTF_8));
         out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"" + name + "\"\r\nContent-Type: " + mime + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
@@ -233,7 +235,7 @@ public final class DiscordBot {
         o.remove("content");
         o.add("embeds", embeds);
         for (int attempt = 0; ; attempt++) {
-            String b = "----trimstudio" + System.nanoTime();
+            String b = "----sixbell" + System.nanoTime();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n" + o + "\r\n").getBytes(StandardCharsets.UTF_8));
             int n = 0;
@@ -269,7 +271,7 @@ public final class DiscordBot {
         if (!chatReady()) { log("Enter a bot token and a chat channel ID first"); return; }
         Thread t = new Thread(() -> {
             try { postChat(text); log("Sent to the chat channel"); } catch (Exception e) { log("Failed: " + e.getMessage()); }
-        }, "trimstudio-discord-chat");
+        }, "sixbell-discord-chat");
         t.setDaemon(true);
         t.start();
     }
@@ -280,7 +282,7 @@ public final class DiscordBot {
         if (token.isBlank() || channelId.isBlank()) { log("Enter a bot token and channel ID first"); return; }
         Thread t = new Thread(() -> {
             try { j.run(); } catch (Exception e) { log("Failed: " + e.getMessage()); }
-        }, "trimstudio-discord-send");
+        }, "sixbell-discord-send");
         t.setDaemon(true);
         t.start();
     }
@@ -432,7 +434,7 @@ public final class DiscordBot {
         private final Object sendLock = new Object();
         final CountDownLatch done = new CountDownLatch(1);
         private final ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "trimstudio-gateway");
+            Thread t = new Thread(r, "sixbell-gateway");
             t.setDaemon(true);
             return t;
         });
@@ -505,8 +507,8 @@ public final class DiscordBot {
         private String identify() {
             JsonObject props = new JsonObject();
             props.addProperty("os", "java");
-            props.addProperty("browser", "trimstudio");
-            props.addProperty("device", "trimstudio");
+            props.addProperty("browser", "sixbell");
+            props.addProperty("device", "sixbell");
             JsonObject d = new JsonObject();
             d.addProperty("token", token.trim());
             d.addProperty("intents", 0);       // interactions need no intents at all

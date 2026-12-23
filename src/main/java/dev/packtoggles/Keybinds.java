@@ -32,6 +32,7 @@ public final class Keybinds {
             JsonObject o = JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
             for (int i = 0; i < IDS.length; i++) if (o.has(IDS[i])) KEYS[i] = o.get(IDS[i]).getAsInt();
         } catch (Exception ignored) {
+            dev.esscodes.SafeFiles.keepBroken(FILE);
         }
     }
 
@@ -49,7 +50,7 @@ public final class Keybinds {
         try {
             JsonObject o = new JsonObject();
             for (int k = 0; k < IDS.length; k++) o.addProperty(IDS[k], KEYS[k]);
-            Files.writeString(FILE, o.toString());
+            dev.esscodes.SafeFiles.write(FILE, o.toString());
         } catch (Exception ignored) {
         }
     }

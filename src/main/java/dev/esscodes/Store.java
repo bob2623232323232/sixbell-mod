@@ -44,14 +44,15 @@ final class Store {
     }
 
     static <T> T load(String name, Type type, T fallback) {
+        Path f = dir().resolve(name);
         try {
-            Path f = dir().resolve(name);
             if (!Files.exists(f)) return fallback;
             T v = GSON.fromJson(Files.readString(f), type);
-            return v == null ? fallback : v;
-        } catch (Exception e) {
-            return fallback;
+            if (v != null) return v;
+        } catch (Exception ignored) {
         }
+        SafeFiles.keepBroken(f);
+        return fallback;
     }
 
     /** One background thread does all file writes, so a big save never stalls a frame and writes stay in order. */
@@ -63,8 +64,7 @@ final class Store {
 
     private static void write(Path f, String json) {
         try {
-            if (f.getParent() != null) Files.createDirectories(f.getParent());
-            Files.writeString(f, json);
+            SafeFiles.write(f, json);
         } catch (Exception ignored) {
         }
     }

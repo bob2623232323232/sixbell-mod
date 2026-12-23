@@ -81,7 +81,7 @@ final class ChatBridge {
         } catch (Throwable t) {
             DiscordBot.log("Chat hook failed: " + t.getMessage());
         }
-        Thread t = new Thread(ChatBridge::loop, "trimstudio-chat");
+        Thread t = new Thread(ChatBridge::loop, "sixbell-chat");
         t.setDaemon(true);
         t.start();
     }
@@ -103,6 +103,7 @@ final class ChatBridge {
         synchronized (LOCK) {
             RECENT.addLast(line);
             while (RECENT.size() > 40) RECENT.removeFirst();
+            if (!DiscordBot.logPrivate && PrivateChat.is(line.text())) return; // still shown in game, never uploaded
             if (bot && DiscordBot.logChat) { OUT.addLast(line); while (OUT.size() > 500) OUT.removeFirst(); }
             if (bot && (DiscordBot.hourly || DiscordBot.logChat)) { SINCE.addLast(line.plain()); while (SINCE.size() > MAX_LINES) SINCE.removeFirst(); }
         }
@@ -136,7 +137,7 @@ final class ChatBridge {
     // ---------------- real skin faces ----------------
     private static final Map<UUID, Long> HEAD_TRY = new ConcurrentHashMap<>();
     private static final ExecutorService HEAD_POOL = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "trimstudio-heads");
+        Thread t = new Thread(r, "sixbell-heads");
         t.setDaemon(true);
         return t;
     });
@@ -398,7 +399,7 @@ final class ChatBridge {
 
     /** For the "Send log now" button. */
     static void sendLogNow() {
-        Thread t = new Thread(() -> sendLog(true), "trimstudio-chat-file");
+        Thread t = new Thread(() -> sendLog(true), "sixbell-chat-file");
         t.setDaemon(true);
         t.start();
     }

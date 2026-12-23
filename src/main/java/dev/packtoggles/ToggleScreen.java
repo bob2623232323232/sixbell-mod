@@ -1,5 +1,6 @@
 package dev.packtoggles;
 
+import java.io.ByteArrayOutputStream;
 import com.mojang.authlib.GameProfile;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.class_1068;
@@ -154,6 +155,7 @@ public class ToggleScreen extends class_437 {
     }
 
     // ---------------- saved settings ----------------
+    private static Path tokenPath() { return FabricLoader.getInstance().getConfigDir().resolve("sixbell-DISCORD-TOKEN-do-not-share.txt"); }
     private static Path prefsPath() { return FabricLoader.getInstance().getConfigDir().resolve("trim-studio.properties"); }
 
     private static int geti(Properties p, String k, int d) {
@@ -221,7 +223,11 @@ public class ToggleScreen extends class_437 {
         styleIdx = clampi(geti(p, "style", styleIdx), 0, 2);
         customAccent = 0xFF000000 | geti(p, "accent", customAccent);
         customAccent2 = 0xFF000000 | geti(p, "accent2", customAccent2);
-        DiscordBot.token = p.getProperty("dc.token", "");
+        String oldToken = p.getProperty("dc.token", ""); // before 1.4.0 the token lived in this file
+        DiscordBot.token = oldToken;
+        try { if (Files.exists(tokenPath())) DiscordBot.token = Files.readString(tokenPath()).trim(); }
+        catch (Exception e) { PackTogglesClient.LOG.warn("Could not read the Discord token file", e); }
+        DiscordBot.logPrivate = getb(p, "dc.private", false);
         DiscordBot.channelId = p.getProperty("dc.channel", "");
         DiscordBot.userId = p.getProperty("dc.user", "");
         DiscordBot.listen = getb(p, "dc.listen", true);
@@ -235,6 +241,7 @@ public class ToggleScreen extends class_437 {
         DiscordBot.lockToken = getb(p, "dc.lock", false);
         DiscordBot.autoConnect = getb(p, "dc.auto", true);
         Fun.on = getb(p, "fun.on", true);
+        if (!oldToken.isEmpty()) savePrefs(); // moves the token out
     }
 
     static void savePrefs() {
@@ -258,7 +265,10 @@ public class ToggleScreen extends class_437 {
         p.setProperty("style", "" + styleIdx);
         p.setProperty("accent", "" + (customAccent & 0xFFFFFF));
         p.setProperty("accent2", "" + (customAccent2 & 0xFFFFFF));
-        p.setProperty("dc.token", DiscordBot.token);
+        p.setProperty("dc.private", "" + DiscordBot.logPrivate);
+        // If the token file can't be written, keep the token here so it is not lost.
+        try { dev.esscodes.SafeFiles.write(tokenPath(), DiscordBot.token); }
+        catch (Exception e) { p.setProperty("dc.token", DiscordBot.token); PackTogglesClient.LOG.warn("Could not save the Discord token file", e); }
         p.setProperty("dc.channel", DiscordBot.channelId);
         p.setProperty("dc.user", DiscordBot.userId);
         p.setProperty("dc.listen", "" + DiscordBot.listen);
@@ -272,7 +282,10 @@ public class ToggleScreen extends class_437 {
         p.setProperty("dc.lock", "" + DiscordBot.lockToken);
         p.setProperty("dc.auto", "" + DiscordBot.autoConnect);
         p.setProperty("fun.on", "" + Fun.on);
-        try (OutputStream out = Files.newOutputStream(prefsPath())) { p.store(out, "Sixbell Studios settings (contains your Discord bot token, keep private)"); }
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            p.store(out, "Sixbell Studios settings");
+            dev.esscodes.SafeFiles.write(prefsPath(), out.toByteArray());
+        }
         catch (Exception e) { PackTogglesClient.LOG.warn("Could not save Sixbell Studios settings", e); }
     }
 
