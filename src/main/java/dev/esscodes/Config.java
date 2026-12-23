@@ -17,6 +17,8 @@ public class Config {
     /** How often /bal is sent: 0 = Auto (every balIntervalSeconds), 1 = Once per server join, 2 = Off (only the R button asks). */
     public int balMode = 0;
     public String balCommand = "bal";
+    /** Text the server's reply contains, for unusual wording. Empty = work it out automatically. */
+    public String balWord = "";
     /** Group 1 must be the number. */
     public String balRegex = DEFAULT_BAL_REGEX;
     public int balIntervalSeconds = 30;
