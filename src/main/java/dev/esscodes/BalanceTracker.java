@@ -31,6 +31,8 @@ public final class BalanceTracker {
     private static long expectUntil;
     private static long nextAt;
     private static long lastSave;
+    /** When a balance was last read on this server (0 = not yet). */
+    private static long readAt;
     private static boolean dirty;
     private static String cachedRegex;
     private static Pattern cachedPattern;
@@ -100,6 +102,7 @@ public final class BalanceTracker {
         if (!history.isEmpty()) current = history.get(history.size() - 1).v;
         else current = Double.NaN; // a server with no saved data yet must not show the last server's balance
         sessionBase = Double.NaN;
+        readAt = 0;
         dirty = false;
     }
 
@@ -276,6 +279,7 @@ public final class BalanceTracker {
         double before = current;
         boolean firstThisSession = Double.isNaN(sessionBase);
         current = v;
+        readAt = now;
         if (firstThisSession) sessionBase = v;
         else if (!Double.isNaN(before) && v != before) MoneyHud.onChange(v - before);
         Point last = history.isEmpty() ? null : history.get(history.size() - 1);
@@ -295,6 +299,10 @@ public final class BalanceTracker {
 
     public static synchronized boolean hasData() {
         return !Double.isNaN(current);
+    }
+
+    public static synchronized long readAt() {
+        return readAt;
     }
 
     public static synchronized double current() {

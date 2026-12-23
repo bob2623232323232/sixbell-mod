@@ -50,6 +50,7 @@ public class EssCodesClient implements ClientModInitializer {
             MoneyFiles.tick();
             dev.packtoggles.Keybinds.tick(mc);
             dev.packtoggles.Badges.tick(mc);
+            dev.packtoggles.Reports.tick(mc);
         });
 
         // Runs for every system/game chat line. Returning false hides the line (used for our own /bal replies).
