@@ -5,10 +5,10 @@ printf '%s\n' onboardAccessibility:false tutorialStep:none pauseOnLostFocus:fals
 export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
 Xvfb :99 -screen 0 854x480x24 & sleep 3
 gradle runClient > game.log 2>&1 &
-shot() { import -window root "shots/$1.png"; }
+shot() { xdotool keydown F2; sleep 0.3; xdotool keyup F2; sleep 4; f=$(ls -t run/screenshots/*.png 2>/dev/null | head -1); if [ -n "$f" ]; then mv "$f" "shots/$1.png"; else import -window root "shots/$1.png"; fi; }
 click() { xdotool mousemove "$1" "$2"; sleep 1; xdotool click 1; sleep 3; }
 key() { xdotool keydown "$1"; sleep 0.3; xdotool keyup "$1"; sleep 3; }
-for i in $(seq 90); do grep -q 'Sound engine started' game.log && break; sleep 5; done
+for i in $(seq 90); do grep -q "textures/atlas/gui" game.log && break; sleep 5; done
 sleep 25; shot 01-title
 click 427 236; shot 02-singleplayer
 click 268 450; sleep 60; shot 03-world

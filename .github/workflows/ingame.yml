@@ -21,5 +21,5 @@ jobs:
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          grep -iE 'esscodes|packtoggles|sixbell|mixin|exception|error|Loading Minecraft' game.log | head -200 > shots/log.txt || true
+          tail -n 400 game.log > shots/log.txt; rm -f shots/0*.old
           git add shots && git commit -m "in-game screenshots" && git push
