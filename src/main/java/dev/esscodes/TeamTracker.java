@@ -3,8 +3,6 @@ package dev.esscodes;
 import com.google.gson.reflect.TypeToken;
 import java.lang.reflect.Type;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import net.minecraft.class_310;
 
 /** Sends "/bal <name>" for each teammate in turn, reads the reply and keeps their balance history. */
@@ -215,16 +213,8 @@ public final class TeamTracker {
         }
         Config c = Config.get();
         if (c.teamRequireName && !s.toLowerCase(Locale.ROOT).contains(key(pending))) return false;
-        Matcher m;
-        try {
-            m = Pattern.compile(c.balRegex).matcher(s);
-        } catch (Exception e) {
-            return false;
-        }
-        if (!m.find()) return false;
-        double v;
-        v = AuctionTracker.parse(m.group(1));
-        if (v < 0) return false;
+        double v = BalanceTracker.read(s, pending);
+        if (Double.isNaN(v)) return false;
         List<P> h = hist.computeIfAbsent(key(pending), k -> new ArrayList<>());
         if (h.isEmpty() || h.get(h.size() - 1).v != v) h.add(new P(System.currentTimeMillis(), v));
         if (h.size() > 5000) h.remove(0);
