@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.class_1269;
 import net.minecraft.class_1309;
+import net.minecraft.class_2960;
 import net.minecraft.class_304;
 import net.minecraft.class_310;
 import net.minecraft.class_3675;
@@ -32,8 +33,10 @@ public class EssCodesClient implements ClientModInitializer {
         AhOverlay.register();
         HudRenderCallback.EVENT.register((g, tick) -> MoneyHud.render(g));
 
+        class_304.class_11900 category = class_304.class_11900.method_74698(class_2960.method_60655("esscodes", "main"));
         OPEN = KeyBindingHelper.registerKeyBinding(new class_304(
-                "key.esscodes.open", class_3675.class_307.field_1668, GLFW.GLFW_KEY_RIGHT_SHIFT, class_304.class_11900.field_62556));
+                "key.esscodes.open", class_3675.class_307.field_1668, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+        dev.packtoggles.Keybinds.register(category);
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (OPEN.method_1436()) {

@@ -53,6 +53,8 @@ public class ToggleScreen extends class_437 {
     private static final int TEXT = 0xFFF5E8DD, GREEN = 0xFF58D26F, RED = 0xFFE0564F, AMBER = 0xFFF0B429;
     private static final String[] TABS = {"Overview", "Combo", "Team", "Auctions", "Trims", "Discord", "Players", "Voice Chat", "Training", "Goal", "Season", "Server", "Keybinds", "Badges", "Themes", "Symbols", "Settings"};
     private static final int T_OVERVIEW = 0, T_COMBO = 1, T_TEAM = 2, T_AUCTIONS = 3, T_TRIMS = 4, T_DISCORD = 5, T_PLAYERS = 6, T_VOICE = 7, T_TRAIN = 8, T_GOAL = 9, T_SEASON = 10, T_SERVER = 11, T_KEYS = 12, T_BADGES = 13, T_THEMES = 14, T_SYMBOLS = 15, T_SETTINGS = 16;
+    /** Tabs taken out of the panel. Their code is still here; delete a number to bring one back. */
+    private static final Set<Integer> REMOVED = Set.of(T_PLAYERS, T_VOICE, T_TRAIN, T_SEASON, T_SERVER, T_KEYS, T_SYMBOLS);
     /** Which bitmap in ICONS each tab uses. */
     private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 12, 11, 13, 14, 15, 16, 6};
     private static final String[] INTENSITY = {"Low", "Medium", "High"};
@@ -104,9 +106,9 @@ public class ToggleScreen extends class_437 {
     private final class_437 parent;
     private final FX fx = new FX();
     private final Map<String, Float> eased = new HashMap<>();
+    private int ctSel = 3;
     private final Map<String, class_4185> hits = new HashMap<>();
     private int tab = 0, setChip = 9;
-    private int bindingKey = -1, ctSel = 3;
     private float openT = 0, tabT = 1;
     private int tabDir = 1;
     private float selX = Float.NaN, selY = 0, selVX = 0, selVY = 0;
@@ -477,7 +479,7 @@ public class ToggleScreen extends class_437 {
     private static int[] vis() {
         int[] tmp = new int[TABS.length];
         int n = 0;
-        for (int i = 0; i < TABS.length; i++) if (i == T_SETTINGS || !TabPrefs.isHidden(TABS[i])) tmp[n++] = i;
+        for (int i = 0; i < TABS.length; i++) if (!REMOVED.contains(i) && (i == T_SETTINGS || !TabPrefs.isHidden(TABS[i]))) tmp[n++] = i;
         return Arrays.copyOf(tmp, n);
     }
 
@@ -520,7 +522,6 @@ public class ToggleScreen extends class_437 {
     protected void method_25426() {
         method_37067();
         hits.clear();
-        if (tab != T_KEYS) bindingKey = -1;
         fields.clear();
         search = null;
         aimBtn = null;
@@ -613,7 +614,6 @@ public class ToggleScreen extends class_437 {
             case T_GOAL -> initGoal();
             case T_SEASON -> initSeason();
             case T_SERVER -> initServer();
-            case T_KEYS -> initKeys();
             case T_BADGES -> initBadges();
             case T_THEMES -> initCustom(top);
             case T_SYMBOLS -> initSymbols();
@@ -1857,8 +1857,9 @@ public class ToggleScreen extends class_437 {
             initCustom(y0);
         } else if (setChip == 7) {
             int dw = dispCardW(), rx = cx + dw + 8;
-            for (int k = 0; k < T_SETTINGS; k++) {
-                final String name = TABS[k];
+            int[] shown = choosableTabs();
+            for (int k = 0; k < shown.length; k++) {
+                final String name = TABS[shown[k]];
                 int bx = k < 8 ? cx + 6 : rx + 6, by = y0 + 22 + (k % 8) * 18;
                 hit("opt" + (60 + k), bx, by, dw - 12, 16, () -> {
                     TabPrefs.toggle(name);
@@ -1884,7 +1885,6 @@ public class ToggleScreen extends class_437 {
             case T_GOAL -> "Add goal";
             case T_SEASON -> seasonView == 1 ? (seasonArm == 3 ? "Confirm rewind" : "Rewind") : seasonArm == 1 ? "Confirm end season" : "End season";
             case T_SERVER -> "Refresh list";
-            case T_KEYS -> "Clear all keys";
             case T_BADGES -> "Refresh list";
             case T_THEMES -> "Save and use theme";
             case T_SYMBOLS -> "Save symbol";
@@ -1916,7 +1916,6 @@ public class ToggleScreen extends class_437 {
             case T_THEMES -> ctSave();
             case T_SYMBOLS -> { Badges.save(); status = class_2561.method_43470(Badges.on ? "Symbol saved" : "Symbol saved. Turn badges on to show it"); method_25426(); }
             case T_BADGES -> { Badges.save(); status = class_2561.method_43470("Checking who has the mod"); method_25426(); }
-            case T_KEYS -> { for (int i = 0; i < Keybinds.LABELS.length; i++) Keybinds.set(i, 0); bindingKey = -1; status = class_2561.method_43470("All extra keys cleared"); }
             case T_SETTINGS -> {
                 if (setChip == 8) ctSave();
                 else if (setChip == 2) resetDisplay();
@@ -1936,11 +1935,6 @@ public class ToggleScreen extends class_437 {
     public boolean method_25404(class_11908 e) {
         int k = e.comp_4795();
         boolean ctrl = (e.comp_4797() & GLFW.GLFW_MOD_CONTROL) != 0;
-        if (tab == T_KEYS && bindingKey >= 0) {
-            Keybinds.set(bindingKey, k == GLFW.GLFW_KEY_ESCAPE || k == GLFW.GLFW_KEY_BACKSPACE || k == GLFW.GLFW_KEY_DELETE || k < 0 ? 0 : k);
-            bindingKey = -1;
-            return true;
-        }
         if (hotKey(k) || memKey(k)) return true;   // the hotbar trainer owns the number keys while it runs
         if (ctrl && k == GLFW.GLFW_KEY_K && search != null) {
             method_25395(search);
@@ -2429,7 +2423,6 @@ public class ToggleScreen extends class_437 {
             case T_GOAL -> drawGoal(g, mx, my);
             case T_SEASON -> drawSeason(g, mx, my);
             case T_SERVER -> drawServer(g);
-            case T_KEYS -> drawKeys(g);
             case T_BADGES -> drawBadges(g);
             case T_THEMES -> drawCustomPage(g, top);
             case T_SYMBOLS -> drawSymbols(g, mx, my);
@@ -2902,15 +2895,20 @@ public class ToggleScreen extends class_437 {
         status = class_2561.method_43470("Display settings reset");
     }
 
+    private static int[] choosableTabs() {
+        return java.util.stream.IntStream.range(0, T_SETTINGS).filter(i -> !REMOVED.contains(i)).toArray();
+    }
+
     private void drawTabsPage(class_332 g, int y0) {
         int dw = dispCardW(), rx = cx + dw + 8, ch = 8 * 18 + 40;
         card(g, cx, y0, dw, ch);
         card(g, rx, y0, dw, ch);
         bold(g, "Show these tabs", cx + 8, y0 + 7, TEXT);
         bold(g, "More", rx + 8, y0 + 7, TEXT);
-        for (int k = 0; k < T_SETTINGS; k++) {
+        int[] shown = choosableTabs();
+        for (int k = 0; k < shown.length; k++) {
             int bx = k < 8 ? cx + 6 : rx + 6, by = y0 + 22 + (k % 8) * 18;
-            optionRow(g, 60 + k, bx, by, dw - 12, TABS[k], null, !TabPrefs.isHidden(TABS[k]));
+            optionRow(g, 60 + k, bx, by, dw - 12, TABS[shown[k]], null, !TabPrefs.isHidden(TABS[shown[k]]));
         }
         text(g, fit("Settings always stays on.", dw - 16), rx + 8, y0 + 22 + 8 * 18 + 2, muted());
     }
@@ -3911,8 +3909,8 @@ public class ToggleScreen extends class_437 {
         setOpt(g, 83, lx + 4, y0 + 76, lw - 8, "Bot connects on join", DiscordBot.autoConnect, () -> { DiscordBot.autoConnect = !DiscordBot.autoConnect; savePrefs(); });
         setHead(g, "Balance check", lx + 8, y0 + 100);
         setSeg(g, "qbm", lx + 8, y0 + 114, f, new String[]{"Auto", "Once", "Off"}, Math.max(0, Math.min(2, c.balMode)), i -> { c.balMode = i; dev.esscodes.Config.save(); });
-        setSeg(g, "qgo", lx + 8, y0 + 140, f, new String[]{"Theme", "Keybinds"}, -1, i -> {
-            if (i == 0) setChip = 1; else setTab(T_KEYS);
+        setSeg(g, "qgo", lx + 8, y0 + 140, f, new String[]{"Theme"}, -1, i -> {
+            setChip = 1;
         });
 
         setHead(g, "Player badge", rx + 8, y0 + 7);
@@ -4028,32 +4026,6 @@ public class ToggleScreen extends class_437 {
                 .method_10852(class_2561.method_43470(class_310.method_1551().method_1548().method_1676()));
         round(g, rx + 8, top + 120, f, 24, mix(cCard, cBg, 0.6f));
         g.method_27535(field_22793, preview, rx + 16, top + 128, 0xFFFFFFFF);
-    }
-
-    // ---- keybinds tab ----
-    private void initKeys() {
-        int half = (cw - 8) / 2;
-        for (int i = 0; i < Keybinds.LABELS.length; i++) {
-            final int idx = i;
-            hit("key" + i, cx + (i % 2) * (half + 8) + 4, top + 24 + (i / 2) * 20, half - 8, 18, () -> bindingKey = idx);
-        }
-    }
-
-    private void drawKeys(class_332 g) {
-        card(g, cx, top, cw, bottom - top);
-        bold(g, "Keybinds", cx + 8, top + 8, TEXT);
-        String hint = bindingKey >= 0 ? "Press a key (Esc clears)" : "Click a row, then press a key";
-        text(g, hint, cx + cw - 8 - field_22793.method_1727(hint), top + 8, muted());
-        int half = (cw - 8) / 2;
-        for (int i = 0; i < Keybinds.LABELS.length; i++) {
-            int x = cx + (i % 2) * (half + 8) + 4, y = top + 24 + (i / 2) * 20, w = half - 8;
-            float hv = ease("keyhov" + i, hov("key" + i) ? 1 : 0, 14);
-            round(g, x, y, w, 18, alpha(cAccent, bindingKey == i ? 0.45f : 0.08f + 0.14f * hv));
-            String v = bindingKey == i ? "..." : Keybinds.name(Keybinds.get(i));
-            text(g, fit(Keybinds.LABELS[i], w - 20 - field_22793.method_1727(v)), x + 6, y + 5, TEXT);
-            text(g, v, x + w - 6 - field_22793.method_1727(v), y + 5, cAccent2);
-        }
-        text(g, fit("The open-panel key is in Minecraft's Controls menu.", cw - 16), cx + 8, bottom - 14, muted());
     }
 
     static void runKey(class_310 mc, int action) {

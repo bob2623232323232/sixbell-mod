@@ -1,5 +1,16 @@
 {
   "key.esscodes.open": "Open Sixbell Studios",
   "key.category.esscodes.main": "Sixbell Studios",
-  "screen.packtoggles.title": "Sixbell Studios"
+  "screen.packtoggles.title": "Sixbell Studios",
+  "key.esscodes.overview": "Open Overview",
+  "key.esscodes.trims": "Open Trims",
+  "key.esscodes.discord": "Open Discord",
+  "key.esscodes.goals": "Open Goals",
+  "key.esscodes.settings": "Open Settings",
+  "key.esscodes.balance": "Refresh balance",
+  "key.esscodes.team": "Refresh team",
+  "key.esscodes.give": "Copy trim /give",
+  "key.esscodes.sendtrim": "Send trim to Discord",
+  "key.esscodes.bot": "Bot on / off",
+  "key.esscodes.hud": "Money HUD on / off"
 }
