@@ -3,6 +3,20 @@
 Client-side Fabric mod: one panel (RIGHT SHIFT) with money / combo / team / auction trackers,
 a 3D armor-trim preview, Discord bot + chat bridge, players, voice chat info and training.
 
+## What's new in 1.3.0
+- **Keybinds tab:** set your own hotkeys for tabs, balance, team, trim copy, the bot and the money HUD. Esc clears one.
+- **Custom themes:** *Surprise me*, *Match accent* and clickable colour swatches.
+- **Easy bot setup:** Discord > Bot: *Make bot*, *Paste*, *Invite*, *Video*. The channel box accepts a copied channel link.
+- **Settings > Quick:** the common switches on one page.
+- **Player badges:** see who else uses Sixbell Studios (name tag, tab list, Players tab). Off by default.
+
+### Badge server (one time, free)
+1. Cloudflare dashboard > Workers & Pages > create a Worker, paste `server/worker.js`, deploy.
+2. Storage & Databases > D1 > create a database, then bind it to the Worker with the variable name `DB`.
+3. In game: Settings > Quick, paste the Worker address and switch *Show Sixbell badges* on. Friends do the same with the same address.
+
+The server trusts whatever UUID it is sent, so treat badges as decoration, not proof.
+
 ## Season tab: Rewind
 - **Rewind to a point in time.** Season tab > *Rewind* (top right). Pick 24h / 3d / 7d / 14d / 30d, or type your own (`10d`, `36h`, `2w`),
   and the server's data is cut back to that moment: balance, auction and teammate readings from before it are removed, newer ones stay,
