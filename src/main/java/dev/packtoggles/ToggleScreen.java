@@ -6,6 +6,7 @@ import net.minecraft.class_1068;
 import net.minecraft.class_11908;
 import net.minecraft.class_11909;
 import net.minecraft.class_124;
+import net.minecraft.class_156;
 import net.minecraft.class_1304;
 import net.minecraft.class_1792;
 import net.minecraft.class_1799;
@@ -49,14 +50,14 @@ import java.util.function.Consumer;
  */
 public class ToggleScreen extends class_437 {
     private static final int TEXT = 0xFFF5E8DD, GREEN = 0xFF58D26F, RED = 0xFFE0564F, AMBER = 0xFFF0B429;
-    private static final String[] TABS = {"Overview", "Combo", "Team", "Auctions", "Trims", "Discord", "Players", "Voice Chat", "Training", "Goal", "Season", "Server", "Settings"};
-    private static final int T_OVERVIEW = 0, T_COMBO = 1, T_TEAM = 2, T_AUCTIONS = 3, T_TRIMS = 4, T_DISCORD = 5, T_PLAYERS = 6, T_VOICE = 7, T_TRAIN = 8, T_GOAL = 9, T_SEASON = 10, T_SERVER = 11, T_SETTINGS = 12;
+    private static final String[] TABS = {"Overview", "Combo", "Team", "Auctions", "Trims", "Discord", "Players", "Voice Chat", "Training", "Goal", "Season", "Server", "Keybinds", "Settings"};
+    private static final int T_OVERVIEW = 0, T_COMBO = 1, T_TEAM = 2, T_AUCTIONS = 3, T_TRIMS = 4, T_DISCORD = 5, T_PLAYERS = 6, T_VOICE = 7, T_TRAIN = 8, T_GOAL = 9, T_SEASON = 10, T_SERVER = 11, T_KEYS = 12, T_SETTINGS = 13;
     /** Which bitmap in ICONS each tab uses. */
-    private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 12, 11, 6};
+    private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 12, 11, 13, 6};
     private static final String[] INTENSITY = {"Low", "Medium", "High"};
-    private static final String[] SET_CHIPS = {"Layout", "Theme", "Custom", "Display", "Money", "Trackers", "Team", "Tabs"};
+    private static final String[] SET_CHIPS = {"Quick", "Layout", "Theme", "Custom", "Display", "Money", "Trackers", "Team", "Tabs"};
     /** Page id behind each settings chip (id 3 was the removed Colors page, id 8 is the custom theme editor). */
-    private static final int[] SET_CHIP_ID = {0, 1, 8, 2, 4, 5, 6, 7};
+    private static final int[] SET_CHIP_ID = {9, 0, 1, 8, 2, 4, 5, 6, 7};
     private static final String[] SPEED = {"Slow", "Normal", "Fast"};
     private static final float[] SPEED_MUL = {0.6f, 1f, 1.5f};
     private static final String[] STYLE = {"Solid", "Soft", "Glass"};
@@ -103,7 +104,8 @@ public class ToggleScreen extends class_437 {
     private final FX fx = new FX();
     private final Map<String, Float> eased = new HashMap<>();
     private final Map<String, class_4185> hits = new HashMap<>();
-    private int tab = 0, setChip = 0;
+    private int tab = 0, setChip = 9;
+    private int bindingKey = -1, ctSel = 3;
     private float openT = 0, tabT = 1;
     private int tabDir = 1;
     private float selX = Float.NaN, selY = 0, selVX = 0, selVY = 0;
@@ -505,6 +507,7 @@ public class ToggleScreen extends class_437 {
     protected void method_25426() {
         method_37067();
         hits.clear();
+        if (tab != T_KEYS) bindingKey = -1;
         fields.clear();
         search = null;
         aimBtn = null;
@@ -528,7 +531,7 @@ public class ToggleScreen extends class_437 {
         applyX = cx + cw - applyW;
         bottom = applyY - 8;
 
-        tabStep = Math.max(22, Math.min(34, (ph - 44 - 12 - (layout == L_CLASSIC ? 44 : 0)) / vis().length));
+        tabStep = Math.max(19, Math.min(34, (ph - 44 - 12 - (layout == L_CLASSIC ? 44 : 0)) / vis().length));
         tabH = Math.min(28, tabStep - 4);
 
         if (layout == L_DOCK) {
@@ -597,6 +600,7 @@ public class ToggleScreen extends class_437 {
             case T_GOAL -> initGoal();
             case T_SEASON -> initSeason();
             case T_SERVER -> initServer();
+            case T_KEYS -> initKeys();
             case T_SETTINGS -> initSettings();
             default -> { }
         }
@@ -700,10 +704,19 @@ public class ToggleScreen extends class_437 {
         // setup card
         tokenBox = makeBox(fx0, by + 24, fw, DiscordBot.token, s -> { if (!DiscordBot.lockToken) DiscordBot.token = s.trim(); }, true);
         tokenBox.method_1888(!DiscordBot.lockToken);
-        chanBox = makeBox(fx0, by + 54, fw, DiscordBot.channelId, s -> DiscordBot.channelId = s.trim(), false);
+        chanBox = makeBox(fx0, by + 54, fw, DiscordBot.channelId, s -> { DiscordBot.channelId = channelFrom(s); if (!DiscordBot.channelId.equals(s.trim())) dirty = true; }, false);
         userBox = makeBox(fx0, by + 84, fw, DiscordBot.userId, s -> DiscordBot.userId = s.trim(), false);
         hit("opt5", cx + 6, by + 110, lw - 12, 16, () -> DiscordBot.listen = !DiscordBot.listen);
         hit("opt11", cx + 6, by + 128, lw - 12, 16, () -> DiscordBot.relay = !DiscordBot.relay);
+        int qw = (lw - 24) / 4;
+        hit("qmake", cx + 6, by + 150, qw, 16, () -> openLink("https://discord.com/developers/applications", "Make an app, open Bot, press Reset Token and copy it"));
+        hit("qpaste", cx + 6 + (qw + 4), by + 150, qw, 16, this::pasteToken);
+        hit("qinv", cx + 6 + 2 * (qw + 4), by + 150, qw, 16, () -> {
+            String u = DiscordBot.inviteUrl();
+            if (u.isEmpty()) status = class_2561.method_43470("Paste your bot token first");
+            else openLink(u, "Pick your server in the browser");
+        });
+        hit("qhelp", cx + 6 + 3 * (qw + 4), by + 150, qw, 16, () -> openLink("https://www.youtube.com/results?search_query=how+to+make+a+discord+bot+token", "Opening YouTube guides"));
         // activity card
         hit("dtrim", rx + rw - 10 - 66, by + 4, 66, 16, () -> DiscordBot.sendText(loadoutText()));
         chatBox = makeBox(rx + 10, bottom - 28, rw - 20 - 52, chatText, s -> chatText = s, false);
@@ -1658,7 +1671,8 @@ public class ToggleScreen extends class_437 {
             class_640 info = all.get(idx);
             int ry = top + 26 + i * 18;
             try { class_7532.method_52722(g, info.method_52810(), cx + 10, ry + 1, 12); } catch (Exception ignored) { }
-            text(g, fit(info.method_2966().name(), nameW - 16), cx + 26, ry + 5, TEXT);
+            class_2561 shown = Badges.decorate(info.method_2966().id(), class_2561.method_43470(fit(info.method_2966().name(), nameW - 28)));
+            g.method_27535(field_22793, shown, cx + 26, ry + 5, TEXT);
             int lat = info.method_2959();
             String ping = lat > 0 ? lat + " ms" : "-";
             text(g, ping, cx + cw - 12 - field_22793.method_1727(ping), ry + 5, lat > 0 && lat < 100 ? GREEN : lat < 250 ? AMBER : RED);
@@ -1679,7 +1693,7 @@ public class ToggleScreen extends class_437 {
     // ---- chat tab layout ----
     private void initChat() {
         int lw = discLeftW(), fx0 = cx + 12, fw = lw - 24;
-        chatChanBox = makeBox(fx0, top + 34, fw, DiscordBot.chatChannelId, s -> DiscordBot.chatChannelId = s.trim(), false);
+        chatChanBox = makeBox(fx0, top + 34, fw, DiscordBot.chatChannelId, s -> { DiscordBot.chatChannelId = channelFrom(s); if (!DiscordBot.chatChannelId.equals(s.trim())) dirty = true; }, false);
         hit("opt12", cx + 6, top + 60, lw - 12, 16, () -> DiscordBot.logChat = !DiscordBot.logChat);
         hit("opt13", cx + 6, top + 78, lw - 12, 16, () -> DiscordBot.sayOn = !DiscordBot.sayOn);
         hit("opt14", cx + 6, top + 96, lw - 12, 16, () -> DiscordBot.hourly = !DiscordBot.hourly);
@@ -1801,7 +1815,9 @@ public class ToggleScreen extends class_437 {
             chipX += w + 4;
         }
         int y0 = top + 22;
-        if (setChip == 0) {
+        if (setChip == 9) {
+            quickSettings(null, y0);
+        } else if (setChip == 0) {
             int gw = layCardW(), gh = layCardH();
             for (int i = 0; i < LAYOUTS.length; i++) {
                 final int idx = i;
@@ -1827,7 +1843,7 @@ public class ToggleScreen extends class_437 {
             int dw = dispCardW(), rx = cx + dw + 8;
             for (int k = 0; k < T_SETTINGS; k++) {
                 final String name = TABS[k];
-                int bx = k < 6 ? cx + 6 : rx + 6, by = y0 + 22 + (k < 6 ? k : k - 6) * 18;
+                int bx = k < 7 ? cx + 6 : rx + 6, by = y0 + 22 + (k % 7) * 18;
                 hit("opt" + (60 + k), bx, by, dw - 12, 16, () -> {
                     TabPrefs.toggle(name);
                     method_25426();
@@ -1852,6 +1868,7 @@ public class ToggleScreen extends class_437 {
             case T_GOAL -> "Add goal";
             case T_SEASON -> seasonView == 1 ? (seasonArm == 3 ? "Confirm rewind" : "Rewind") : seasonArm == 1 ? "Confirm end season" : "End season";
             case T_SERVER -> "Refresh list";
+            case T_KEYS -> "Clear all keys";
             case T_SETTINGS -> setChip == 8 ? "Save and use theme" : setChip == 2 ? "Reset display" : "Save settings";
             case T_TRAIN -> trainPage == P_CPS ? "Reset CPS" : trainPage == P_REACT ? "Reset reaction" : trainPage == P_BURST ? "Reset burst" : ((trainPage == P_HOT ? hotRunning : trainPage == P_TRACK ? trackRunning : trainPage == P_MEM ? memRunning : aimRunning) ? "Stop" : "Start round");
             default -> "Reset preview";
@@ -1877,6 +1894,7 @@ public class ToggleScreen extends class_437 {
             case T_GOAL -> addGoal();
             case T_SEASON -> { if (seasonView == 1) seasonAct(3); else seasonEnd(); }
             case T_SERVER -> method_25426();
+            case T_KEYS -> { for (int i = 0; i < Keybinds.LABELS.length; i++) Keybinds.set(i, 0); bindingKey = -1; status = class_2561.method_43470("All extra keys cleared"); }
             case T_SETTINGS -> {
                 if (setChip == 8) ctSave();
                 else if (setChip == 2) resetDisplay();
@@ -1896,6 +1914,11 @@ public class ToggleScreen extends class_437 {
     public boolean method_25404(class_11908 e) {
         int k = e.comp_4795();
         boolean ctrl = (e.comp_4797() & GLFW.GLFW_MOD_CONTROL) != 0;
+        if (tab == T_KEYS && bindingKey >= 0) {
+            Keybinds.set(bindingKey, k == GLFW.GLFW_KEY_ESCAPE || k == GLFW.GLFW_KEY_BACKSPACE || k == GLFW.GLFW_KEY_DELETE || k < 0 ? 0 : k);
+            bindingKey = -1;
+            return true;
+        }
         if (hotKey(k) || memKey(k)) return true;   // the hotbar trainer owns the number keys while it runs
         if (ctrl && k == GLFW.GLFW_KEY_K && search != null) {
             method_25395(search);
@@ -2213,6 +2236,23 @@ public class ToggleScreen extends class_437 {
              "................",
              "................",
              "................",
+             "................"},
+            // 13 keybinds (keyboard)
+            {"................",
+             "................",
+             "................",
+             "................",
+             "################",
+             "#..............#",
+             "#.##.##.##.##..#",
+             "#..............#",
+             "#..##.##.##.##.#",
+             "#..............#",
+             "#....######....#",
+             "################",
+             "................",
+             "................",
+             "................",
              "................"}
     };
 
@@ -2310,6 +2350,7 @@ public class ToggleScreen extends class_437 {
             case T_GOAL -> drawGoal(g, mx, my);
             case T_SEASON -> drawSeason(g, mx, my);
             case T_SERVER -> drawServer(g);
+            case T_KEYS -> drawKeys(g);
                 case T_SETTINGS -> drawSettings(g);
                 default -> drawTrims(g, mx, my);
             }
@@ -2612,7 +2653,10 @@ public class ToggleScreen extends class_437 {
         card(g, cx, by, lw, bh);
         bold(g, "Setup", cx + 10, by + 7, TEXT);
         if (tokenBox != null) field(g, tokenBox, fx0, by + 24, fw, DiscordBot.lockToken ? "Bot token (locked)" : "Bot token (kept on this PC)", mx, my);
-        if (chanBox != null) field(g, chanBox, fx0, by + 54, fw, "Channel ID", mx, my);
+        if (chanBox != null) field(g, chanBox, fx0, by + 54, fw, "Channel link or ID", mx, my);
+        int qw = (lw - 24) / 4;
+        String[] qk = {"qmake", "qpaste", "qinv", "qhelp"}, ql = {"Make bot", "Paste", "Invite", "Video"};
+        for (int i = 0; i < 4; i++) chip(g, qk[i], new int[]{cx + 6 + i * (qw + 4), by + 150, qw, 16}, ql[i], 0, cAccent);
         if (userBox != null) field(g, userBox, fx0, by + 84, fw, "Only obey this user ID (optional)", mx, my);
         optionRow(g, 5, cx + 6, by + 110, lw - 12, "Accept / commands", null, DiscordBot.listen);
         optionRow(g, 11, cx + 6, by + 128, lw - 12, "Show Discord chat in game", null, DiscordBot.relay);
@@ -2688,7 +2732,8 @@ public class ToggleScreen extends class_437 {
             chipX += w + 4;
         }
         int y0 = top + 22;
-        if (setChip == 0) drawLayoutPage(g, y0);
+        if (setChip == 9) quickSettings(g, y0);
+        else if (setChip == 0) drawLayoutPage(g, y0);
         else if (setChip == 1) drawThemePage(g);
         else if (setChip == 2) drawDisplayPage(g, y0);
         else if (setChip == 7) drawTabsPage(g, y0);
@@ -2773,16 +2818,16 @@ public class ToggleScreen extends class_437 {
     }
 
     private void drawTabsPage(class_332 g, int y0) {
-        int dw = dispCardW(), rx = cx + dw + 8, ch = 6 * 18 + 28;
+        int dw = dispCardW(), rx = cx + dw + 8, ch = 7 * 18 + 28;
         card(g, cx, y0, dw, ch);
         card(g, rx, y0, dw, ch);
         bold(g, "Show these tabs", cx + 8, y0 + 7, TEXT);
         bold(g, "More", rx + 8, y0 + 7, TEXT);
         for (int k = 0; k < T_SETTINGS; k++) {
-            int bx = k < 6 ? cx + 6 : rx + 6, by = y0 + 22 + (k < 6 ? k : k - 6) * 18;
+            int bx = k < 7 ? cx + 6 : rx + 6, by = y0 + 22 + (k % 7) * 18;
             optionRow(g, 60 + k, bx, by, dw - 12, TABS[k], null, !TabPrefs.isHidden(TABS[k]));
         }
-        text(g, fit("Settings always stays on.", dw - 16), rx + 8, y0 + 22 + 5 * 18 + 4, muted());
+        text(g, fit("Settings always stays on.", dw - 16), rx + 8, y0 + 22 + 6 * 18 + 4, muted());
     }
 
     private void optionRow(class_332 g, int i, int x, int y, int w, String label, String value, boolean on) {
@@ -3678,6 +3723,20 @@ public class ToggleScreen extends class_437 {
         hit("ctpaste", rx + 8 + half + 6, y0 + 102, half, 18, this::ctPaste);
         hit("ctload", rx + 8, y0 + 124, half, 18, this::ctLoadSaved);
         hit("ctdel", rx + 8 + half + 6, y0 + 124, half, 18, this::ctDelete);
+        hit("ctrand", rx + 8, y0 + 146, half, 18, () -> ctGenerate(java.util.concurrent.ThreadLocalRandom.current().nextFloat()));
+        hit("ctmatch", rx + 8 + half + 6, y0 + 146, half, 18, this::ctMatch);
+        for (int i = 0; i < 5; i++) {
+            final int idx = i;
+            int bx = lx + 8 + (i % 2) * (half + 6), by = y0 + 58 + (i / 2) * 28;
+            hit("ctsel" + i, bx, by - 11, half, 10, () -> ctSel = idx);
+        }
+        for (int i = 0; i < CT_PALETTE.length; i++) {
+            final int c = CT_PALETTE[i];
+            hit("ctp" + i, rx + 8 + (i % 12) * (f / 12), y0 + 180 + (i / 12) * 14, f / 12 - 2, 12, () -> {
+                ctSet(ctSel, c);
+                method_25426();
+            });
+        }
     }
 
     private void drawCustomPage(class_332 g, int y0) {
@@ -3691,6 +3750,15 @@ public class ToggleScreen extends class_437 {
             boolean ok = Theme.parseHex(ctHex[i]) >= 0;
             round(g, bx - 1, by - 1, 14, 10, ok ? cLine : RED);
             round(g, bx, by, 12, 8, ctVal[i]);
+        }
+        int sx0 = lx + 8 + (ctSel % 2) * (half + 6), sy0 = y0 + 58 + (ctSel / 2) * 28;
+        g.method_25294(sx0, sy0 + 19, sx0 + half, sy0 + 20, cAccent);
+        chip(g, "ctrand", new int[]{rx + 8, y0 + 146, half, 18}, "Surprise me", 0f, cAccent);
+        chip(g, "ctmatch", new int[]{rx + 8 + half + 6, y0 + 146, half, 18}, "Match accent", 0f, cAccent);
+        text(g, fit("Click a colour name, then a swatch", f), rx + 8, y0 + 168, muted());
+        for (int i = 0; i < CT_PALETTE.length; i++) {
+            int qx = rx + 8 + (i % 12) * (f / 12), qy = y0 + 180 + (i / 12) * 14;
+            g.method_25294(qx, qy, qx + f / 12 - 2, qy + 12, CT_PALETTE[i]);
         }
         text(g, "Effect", lx + 8 + half + 6, y0 + 114 - 10, muted());
         String k = Theme.Kind.values()[ctKind].name();
@@ -3712,6 +3780,146 @@ public class ToggleScreen extends class_437 {
         chip(g, "ctpaste", new int[]{rx + 8 + half + 6, y0 + 102, half, 18}, "Paste code", 0f, cAccent);
         chip(g, "ctload", new int[]{rx + 8, y0 + 124, half, 18}, "Load saved (" + Theme.customCount() + ")", 0f, cAccent);
         chip(g, "ctdel", new int[]{rx + 8 + half + 6, y0 + 124, half, 18}, "Delete", 0f, RED);
+    }
+
+    private static final int[] CT_PALETTE = {
+            0xFFFF3B4A, 0xFFF2762B, 0xFFFFD23F, 0xFF58D26F, 0xFF2BFF7A, 0xFF1BC9B0, 0xFF3DF2FF, 0xFF4F8CFF, 0xFF6C8CFF, 0xFF9B5CFF, 0xFFFF3DDC, 0xFFFF8FB8,
+            0xFFFFFFFF, 0xFF9AA0A6, 0xFF222428, 0xFF000000, 0xFF1A1210, 0xFF0C1020, 0xFF07131A, 0xFF0F1810, 0xFF17141F, 0xFF150809, 0xFF241012, 0xFF161C33};
+
+    private static void ctSet(int i, int c) {
+        ctVal[i] = 0xFF000000 | c;
+        ctHex[i] = hex6(c);
+    }
+
+    /** Builds background, card and line colours that go with the accent. */
+    private void ctMatch() {
+        float[] hsb = java.awt.Color.RGBtoHSB(ctVal[3] >> 16 & 255, ctVal[3] >> 8 & 255, ctVal[3] & 255, null);
+        float s = Math.min(0.55f, hsb[1]);
+        ctSet(0, java.awt.Color.HSBtoRGB(hsb[0], s, 0.09f));
+        ctSet(1, java.awt.Color.HSBtoRGB(hsb[0], s, 0.15f));
+        ctSet(2, java.awt.Color.HSBtoRGB(hsb[0], s, 0.26f));
+        ctSet(4, java.awt.Color.HSBtoRGB((hsb[0] + 0.09f) % 1f, hsb[1] * 0.7f, 1f));
+        method_25426();
+    }
+
+    private void ctGenerate(float hue) {
+        ctSet(3, java.awt.Color.HSBtoRGB(hue, 0.7f, 1f));
+        ctKind = java.util.concurrent.ThreadLocalRandom.current().nextInt(Theme.Kind.values().length);
+        ctMatch();
+    }
+
+    // ---- settings > Quick: the things people change most, on one page ----
+    private void quickSettings(class_332 g, int y0) {
+        boolean init = g == null;
+        Badges.load();
+        dev.esscodes.Config c = dev.esscodes.Config.get();
+        int lw = (cw - 8) / 2, lx = cx, rx = cx + lw + 8, f = lw - 16, half = (f - 6) / 2, h = Math.max(60, bottom - y0);
+        if (!init) { card(g, lx, y0, lw, h); card(g, rx, y0, lw, h); }
+        setHead(g, "Main switches", lx + 8, y0 + 7);
+        setOpt(g, 80, lx + 4, y0 + 22, lw - 8, "Money HUD", c.hudEnabled, () -> { c.hudEnabled = !c.hudEnabled; dev.esscodes.Config.save(); });
+        setOpt(g, 81, lx + 4, y0 + 40, lw - 8, "Money pop-ups", c.notifEnabled, () -> { c.notifEnabled = !c.notifEnabled; dev.esscodes.Config.save(); });
+        setOpt(g, 82, lx + 4, y0 + 58, lw - 8, "Animations", Config.anim, () -> { Config.anim = !Config.anim; Config.save(); });
+        setOpt(g, 83, lx + 4, y0 + 76, lw - 8, "Bot connects on join", DiscordBot.autoConnect, () -> { DiscordBot.autoConnect = !DiscordBot.autoConnect; savePrefs(); });
+        setHead(g, "Balance check", lx + 8, y0 + 100);
+        setSeg(g, "qbm", lx + 8, y0 + 114, f, new String[]{"Auto", "Once", "Off"}, Math.max(0, Math.min(2, c.balMode)), i -> { c.balMode = i; dev.esscodes.Config.save(); });
+        setSeg(g, "qgo", lx + 8, y0 + 140, f, new String[]{"Theme", "Keybinds"}, -1, i -> {
+            if (i == 0) setChip = 1; else setTab(T_KEYS);
+        });
+
+        setHead(g, "Player badge", rx + 8, y0 + 7);
+        setOpt(g, 84, rx + 4, y0 + 22, lw - 8, "Show Sixbell badges", Badges.on, () -> { Badges.on = !Badges.on; Badges.save(); });
+        if (init) {
+            setBox("Badge server address", rx + 8, y0 + 52, f, Badges.url, v -> { Badges.url = v.trim(); Badges.save(); });
+            hit("qsym", rx + 8, y0 + 78, half, 18, () -> { Badges.symbol = (Badges.symbol + 1) % Badges.SYMBOLS.length; Badges.save(); });
+            hit("qcol", rx + 8 + half + 6, y0 + 78, half, 18, () -> { Badges.color = (Badges.color + 1) % Badges.COLOR_NAMES.length; Badges.save(); });
+        } else {
+            for (Object[] sb : setBoxes) field(g, (class_342) sb[0], cx + (Integer) sb[2], (Integer) sb[3], (Integer) sb[4], (String) sb[1], curMx, curMy);
+            chip(g, "qsym", new int[]{rx + 8, y0 + 78, half, 18}, Badges.SYMBOL_NAMES[Badges.symbol], 0f, cAccent);
+            chip(g, "qcol", new int[]{rx + 8 + half + 6, y0 + 78, half, 18}, Badges.COLOR_NAMES[Badges.color], 0f, cAccent);
+            text(g, fit(Badges.status, f), rx + 8, y0 + 102, muted());
+            setNote(g, "Sends your UUID and a hashed server", rx + 8, y0 + 118, f);
+            setNote(g, "address to that server while on.", rx + 8, y0 + 130, f);
+        }
+    }
+
+    // ---- keybinds tab ----
+    private void initKeys() {
+        int half = (cw - 8) / 2;
+        for (int i = 0; i < Keybinds.LABELS.length; i++) {
+            final int idx = i;
+            hit("key" + i, cx + (i % 2) * (half + 8) + 4, top + 24 + (i / 2) * 20, half - 8, 18, () -> bindingKey = idx);
+        }
+    }
+
+    private void drawKeys(class_332 g) {
+        card(g, cx, top, cw, bottom - top);
+        bold(g, "Keybinds", cx + 8, top + 8, TEXT);
+        String hint = bindingKey >= 0 ? "Press a key (Esc clears)" : "Click a row, then press a key";
+        text(g, hint, cx + cw - 8 - field_22793.method_1727(hint), top + 8, muted());
+        int half = (cw - 8) / 2;
+        for (int i = 0; i < Keybinds.LABELS.length; i++) {
+            int x = cx + (i % 2) * (half + 8) + 4, y = top + 24 + (i / 2) * 20, w = half - 8;
+            float hv = ease("keyhov" + i, hov("key" + i) ? 1 : 0, 14);
+            round(g, x, y, w, 18, alpha(cAccent, bindingKey == i ? 0.45f : 0.08f + 0.14f * hv));
+            String v = bindingKey == i ? "..." : Keybinds.name(Keybinds.get(i));
+            text(g, fit(Keybinds.LABELS[i], w - 20 - field_22793.method_1727(v)), x + 6, y + 5, TEXT);
+            text(g, v, x + w - 6 - field_22793.method_1727(v), y + 5, cAccent2);
+        }
+        text(g, fit("The open-panel key is in Minecraft's Controls menu.", cw - 16), cx + 8, bottom - 14, muted());
+    }
+
+    static void runKey(class_310 mc, int action) {
+        int[] open = {T_OVERVIEW, T_TRIMS, T_DISCORD, T_GOAL, T_SETTINGS};
+        if (action < open.length) {
+            ToggleScreen s = new ToggleScreen(null);
+            s.tab = open[action];
+            mc.method_1507(s);
+            return;
+        }
+        String msg = null;
+        switch (action) {
+            case 5 -> { dev.esscodes.BalanceTracker.refreshNow(); msg = "Asked for your balance"; }
+            case 6 -> { dev.esscodes.TeamTracker.refreshNow(); msg = "Checking your teammates"; }
+            case 7 -> { mc.field_1774.method_1455(giveCommand()); msg = "Trim /give copied"; }
+            case 8 -> { DiscordBot.sendText(loadoutText()); msg = "Sending your trim to Discord"; }
+            case 9 -> {
+                if (DiscordBot.isRunning()) { DiscordBot.stop(); msg = "Bot disconnected"; }
+                else { DiscordBot.start(); msg = DiscordBot.isRunning() ? "Connecting the bot" : "Set up the bot on the Discord tab first"; }
+            }
+            case 10 -> {
+                dev.esscodes.Config c = dev.esscodes.Config.get();
+                c.hudEnabled = !c.hudEnabled;
+                dev.esscodes.Config.save();
+                msg = "Money HUD " + (c.hudEnabled ? "on" : "off");
+            }
+            default -> { }
+        }
+        if (msg != null && mc.field_1724 != null) mc.field_1724.method_7353(class_2561.method_43470("[Sixbell] " + msg), true);
+    }
+
+    // ---- easy bot setup ----
+    private void openLink(String url, String note) {
+        class_156.method_668().method_670(url);
+        status = class_2561.method_43470(note);
+    }
+
+    private void pasteToken() {
+        if (DiscordBot.lockToken) { status = class_2561.method_43470("The token is locked (Options page)"); return; }
+        String clip = class_310.method_1551().field_1774.method_1460();
+        if (clip == null || clip.trim().split("\\.").length != 3 || clip.trim().contains(" ") || clip.contains("://")) {
+            status = class_2561.method_43470("Copy your bot token first, then press Paste");
+            return;
+        }
+        DiscordBot.token = clip.trim();
+        savePrefs();
+        status = class_2561.method_43470("Token saved. Now press Invite");
+        method_25426();
+    }
+
+    /** Accepts a channel ID or a copied channel / message link. */
+    private static String channelFrom(String s) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("/channels/\\d+/(\\d+)").matcher(s);
+        return m.find() ? m.group(1) : s.trim();
     }
 
     // ---- theme picker (scrolls: there are a lot of themes) ----
