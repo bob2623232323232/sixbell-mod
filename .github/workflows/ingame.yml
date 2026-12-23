@@ -14,7 +14,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 9.2.1 }
-      - run: sudo apt-get update && sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri ffmpeg
       - run: gradle build
       - run: bash test/ingame.sh
       - if: always()

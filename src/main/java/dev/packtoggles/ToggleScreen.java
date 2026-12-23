@@ -1959,6 +1959,12 @@ public class ToggleScreen extends class_437 {
         }
         if (k >= GLFW.GLFW_KEY_1 && k <= GLFW.GLFW_KEY_9 && k - GLFW.GLFW_KEY_1 < vis().length) { setTab(vis()[k - GLFW.GLFW_KEY_1]); return true; }
         if (k == GLFW.GLFW_KEY_0 && vis().length >= 10) { setTab(vis()[9]); return true; }
+        if (k == GLFW.GLFW_KEY_PAGE_DOWN) { // test branch only: step to the next tab for the recording
+            int at = 0;
+            for (int i = 0; i < vis().length; i++) if (vis()[i] == tab) at = i;
+            setTab(vis()[(at + 1) % vis().length]);
+            return true;
+        }
         if (k == GLFW.GLFW_KEY_L) { setLayout(layout + 1); return true; }
         if (k == GLFW.GLFW_KEY_TAB && layout == L_RADIAL) { radialOpen = !radialOpen; method_25426(); return true; }
         return super.method_25404(e);
