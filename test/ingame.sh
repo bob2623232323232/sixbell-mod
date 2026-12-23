@@ -13,6 +13,8 @@ click 640 296
 click 480 688; sleep 45
 key Shift_R
 for n in $(seq -w 1 9); do import -window root "shots/tab-$n.png"; key Next; done
+key 5; import -window root shots/bot.png
+click 588 104; import -window root shots/updates.png
 key 8; import -window root shots/theme-before.png
 # settings: keys 9, then click the chips
 key 9; import -window root shots/set-main.png
