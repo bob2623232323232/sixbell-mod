@@ -424,6 +424,40 @@ public final class AuctionTracker {
         return false;
     }
 
+    public record Deal(String name, String seller, double price, double typical, int pct) {}
+
+    /** Listings seen in the last 10 minutes that are at least {@code minPct}% under the item's usual price, best first. */
+    public static List<Deal> deals(int minPct) {
+        List<Deal> out = new ArrayList<>();
+        for (Item it : items.values()) {
+            if (it.seen.size() < 3 || !live.containsKey(it.name)) continue;
+            List<Sale> now = liveList(it.name);
+            if (now.isEmpty()) continue;
+            double[] p = new double[it.seen.size()];
+            for (int i = 0; i < p.length; i++) p[i] = it.seen.get(i).price;
+            double usual = median(p);
+            for (Sale s : now) {
+                int under = (int) Math.round((usual - s.price) / usual * 100);
+                if (under >= Math.max(1, minPct)) out.add(new Deal(it.name, s.seller, s.price, usual, under));
+            }
+        }
+        out.sort(Comparator.comparingInt(Deal::pct).reversed());
+        return out;
+    }
+
+    /** The recorded item a search means: the exact name, else the most seen name containing it. null if none. */
+    public static String find(String query) {
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        if (q.isEmpty()) return null;
+        Item best = null;
+        for (Item it : items.values()) {
+            String n = it.name.toLowerCase(Locale.ROOT);
+            if (n.equals(q)) return it.name;
+            if (n.contains(q) && (best == null || it.seen.size() > best.seen.size())) best = it;
+        }
+        return best == null ? null : best.name;
+    }
+
     public static boolean watching(String name) {
         return Config.get().watchlist.contains(name);
     }

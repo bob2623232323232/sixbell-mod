@@ -23,8 +23,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A badge next to the names of players who also use Sixbell Studios. Off until switched on and given the address of
- * the small presence server (server/worker.js). Sends your UUID, a hash of the server address and your badge choice.
+ * A symbol next to the names of players who use Sixbell Studios. Yours always shows. Seeing other players' symbols needs
+ * the address of the small presence server (server/worker.js), which is then sent your UUID, a hash of the server address
+ * and your symbol. With no address, nothing is sent.
  */
 public final class Badges {
     public static final String[] SYMBOLS = {"\u2726", "\u2605", "\u2764", "\u2666", "S", "\u2663", "\u2660", "\u266B",
@@ -36,11 +37,10 @@ public final class Badges {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("sixbell-badge.json");
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
-    public static boolean on = false;
     public static String url = "";
     public static String symbol = SYMBOLS[0];
     public static int color = COLORS[0];
-    public static volatile String status = "Off";
+    public static volatile String status = "";
     private static boolean loaded;
     private static int wait = 0;
     /** uuid -> badge. Replaced as a whole, so the render thread can read it freely. */
@@ -55,7 +55,6 @@ public final class Badges {
         try {
             if (!Files.exists(FILE)) return;
             JsonObject o = JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
-            if (o.has("on")) on = o.get("on").getAsBoolean();
             if (o.has("url")) url = o.get("url").getAsString();
             if (o.has("text")) symbol = clean(o.get("text").getAsString());
             if (o.has("rgb")) color = o.get("rgb").getAsInt() & 0xFFFFFF;
@@ -67,7 +66,6 @@ public final class Badges {
     public static void save() {
         try {
             JsonObject o = new JsonObject();
-            o.addProperty("on", on);
             o.addProperty("url", url);
             o.addProperty("text", symbol);
             o.addProperty("rgb", color);
@@ -106,9 +104,9 @@ public final class Badges {
         return String.format(java.util.Locale.ROOT, "#%06X", color);
     }
 
-    /** This player's badge if they have the mod (and badges are on), else null. */
+    /** This player's badge if they have the mod, else null. */
     public static Look of(UUID id) {
-        if (!on || id == null) return null;
+        if (id == null) return null;
         class_310 mc = class_310.method_1551();
         if (mc.field_1724 != null && id.equals(mc.field_1724.method_5667())) return new Look(symbol, color);
         String server = dev.esscodes.ServerData.currentKey();
@@ -128,10 +126,9 @@ public final class Badges {
     /** Called every client tick; checks in once a minute. */
     public static void tick(class_310 mc) {
         load();
-        if (!on) { status = "Off"; return; }
         String server = dev.esscodes.ServerData.currentKey();
         if (mc.field_1724 == null || mc.method_1562() == null || server == null) { wait = 0; return; }
-        if (url.isBlank()) { status = "Add the badge server address"; return; }
+        if (url.isBlank()) { status = "Add a server address so others see it"; return; }
         if (wait-- > 0) return;
         wait = 20 * 60;
         try {

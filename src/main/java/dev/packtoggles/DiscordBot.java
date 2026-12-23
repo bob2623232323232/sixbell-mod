@@ -37,7 +37,7 @@ import net.minecraft.class_310;
 /**
  * Tiny Discord bot with no extra libraries.
  * <ul>
- *   <li>Slash commands (/trim, /set, /run, /say, /fit ...): the bot keeps a Gateway connection (Java's built-in
+ *   <li>Slash commands (/bal, /price, /deals, /trim, /say ...): the bot keeps a Gateway connection (Java's built-in
  *       WebSocket) and answers interactions. This needs NO "Message Content Intent". The commands are registered
  *       for your server when the bot connects, so they show up straight away.</li>
  *   <li>Posting: trims, files and the Minecraft chat log go out over the REST API.</li>
@@ -54,12 +54,17 @@ public final class DiscordBot {
     static volatile boolean lockToken = false, autoConnect = true;
     /** Upload whispers too. Only settable by hand: dc.private=true in the settings file. */
     static volatile boolean logPrivate = false;
+    /** Automatic updates posted to the main channel. All off until switched on. */
+    static volatile boolean upMoney = false, upDeals = false, upGoals = false;
+    /** Minutes between summaries (0 = never), smallest money change worth posting, and how far under usual counts as a deal. */
+    static volatile int upEvery = 0, upPct = 20;
+    static volatile long upMin = 1000;
 
     private static final String API = "https://discord.com/api/v10";
     private static final String GATEWAY = "wss://gateway.discord.gg/?v=10&encoding=json";
     /** View channel, send messages, embed links, attach files, read message history. */
     private static final int INVITE_PERMS = 117760;
-    private static final Set<String> SENSITIVE = Set.of("say");
+    private static final Set<String> SENSITIVE = Set.of("say", "bal", "team", "goal");
 
     private static volatile boolean running = false;
     private static volatile int gen = 0;
@@ -408,6 +413,11 @@ public final class DiscordBot {
     private static JsonArray commandDefs() {
         JsonArray a = new JsonArray();
         a.add(cmd("help", "Show what this bot can do"));
+        a.add(cmd("bal", "Your balance and what you made today"));
+        a.add(cmd("team", "Your teammates' balances and the team total"));
+        a.add(cmd("price", "What an item goes for in /ah", opt("item", "Item name", 3, true)));
+        a.add(cmd("deals", "Listings that are cheaper than usual right now"));
+        a.add(cmd("goal", "Progress on your goals"));
         a.add(cmd("trim", "Show the armor trim picked in Sixbell Studios"));
         a.add(cmd("random", "Roll a random armor trim"));
         a.add(cmd("set", "Pick the armor, pattern and material",
@@ -583,7 +593,7 @@ public final class DiscordBot {
     private static String denied(String cmd, String uid) {
         if (!listen) return "Commands are turned off in Sixbell Studios.";
         if (!userId.isBlank() && !uid.equals(userId.trim())) return "Only the Discord user set in Sixbell Studios can use this bot.";
-        if (SENSITIVE.contains(cmd) && userId.isBlank()) return "Set your Discord user ID in Sixbell Studios first. This command controls your game, so it only obeys that user.";
+        if (SENSITIVE.contains(cmd) && userId.isBlank()) return "Set your Discord user ID in Sixbell Studios first. This command is about your game or money, so it only answers that user.";
         if (cmd.equals("say") && !sayOn) return "/say is turned off in Sixbell Studios (Chat page).";
         if ((cmd.equals("fit") || cmd.equals("roll") || cmd.equals("flip") || cmd.equals("8ball") || cmd.equals("rps")) && !Fun.on)
             return "Fun commands are turned off in Sixbell Studios (Fun page).";
@@ -623,7 +633,7 @@ public final class DiscordBot {
             String uid = userOf(d);
             String no = denied(cmd, uid);
             if (no != null) { callback(d, 4, no, true); return; }
-            boolean quiet = SENSITIVE.contains(cmd);                          // only the user sees script / say replies
+            boolean quiet = SENSITIVE.contains(cmd);                          // money and /say replies are only shown to you
             if (!callback(d, 5, null, quiet)) return;                         // "thinking...", gives us more than 3 seconds
             String out;
             try { out = run(cmd, options(data)); } catch (Exception e) { out = "Something went wrong: " + e.getMessage(); }
@@ -637,8 +647,13 @@ public final class DiscordBot {
     private static String run(String cmd, Map<String, String> o) {
         switch (cmd) {
             case "help":
-                return "**Sixbell Studios bot**\n`/trim` `/random` `/set` `/players`\n"
-                        + "In game: `/say`\nFun: `/fit` `/roll` `/flip` `/8ball` `/rps`";
+                return "**Sixbell Studios bot**\nMoney: `/bal` `/team` `/goal`\nAuctions: `/price` `/deals`\n"
+                        + "Game: `/players` `/say`\nTrims: `/trim` `/random` `/set`\nFun: `/fit` `/roll` `/flip` `/8ball` `/rps`";
+            case "bal": return balance();
+            case "team": return onGame(Reports::team);
+            case "price": return onGame(() -> Reports.price(o.get("item")));
+            case "deals": return onGame(Reports::deals);
+            case "goal": return onGame(Reports::goals);
             case "trim": return ToggleScreen.loadoutText();
             case "random": return ToggleScreen.randomTrim();
             case "set": {
@@ -659,6 +674,24 @@ public final class DiscordBot {
 
     private static int num(String s, int def) {
         try { return s == null ? def : Integer.parseInt(s.trim()); } catch (NumberFormatException e) { return def; }
+    }
+
+    /** Asks the game for a fresh /bal (if the last one is old), waits a few seconds for the reply, then reports it. */
+    private static String balance() {
+        long before = dev.esscodes.BalanceTracker.readAt();
+        if (System.currentTimeMillis() - before > 10_000) {
+            onGame(() -> {
+                class_310 mc = class_310.method_1551();
+                if (mc.field_1724 != null) dev.esscodes.BalanceTracker.refreshNow();
+                return "";
+            });
+            try {
+                for (int i = 0; i < 30 && dev.esscodes.BalanceTracker.readAt() == before; i++) Thread.sleep(200);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        return onGame(Reports::bal);
     }
 
     /** Sends a real chat message as the player. Messages starting with / are refused on purpose. */
