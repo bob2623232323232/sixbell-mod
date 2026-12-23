@@ -3590,6 +3590,10 @@ public class ToggleScreen extends class_437 {
                     });
                 }
                 setNote(g, "Make $ goals on the Goal tab: the ring follows them.", rx + 8, y0 + 136, f);
+                if (init) {
+                    setBox("Balance command (no /)", rx + 8, y0 + 162, f, c.balCommand, v -> { c.balCommand = v.trim(); dev.esscodes.BalanceTracker.settingsChanged(); });
+                    setBox("Reply word, e.g. Gems (optional)", rx + 8, y0 + 192, f, c.balWord, v -> { c.balWord = v; dev.esscodes.BalanceTracker.settingsChanged(); });
+                }
             }
             case 5 -> {
                 setHead(g, "Auction house", lx + 8, y0 + 7);
