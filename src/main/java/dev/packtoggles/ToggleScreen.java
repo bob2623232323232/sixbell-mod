@@ -50,14 +50,14 @@ import java.util.function.Consumer;
  */
 public class ToggleScreen extends class_437 {
     private static final int TEXT = 0xFFF5E8DD, GREEN = 0xFF58D26F, RED = 0xFFE0564F, AMBER = 0xFFF0B429;
-    private static final String[] TABS = {"Overview", "Combo", "Team", "Auctions", "Trims", "Discord", "Players", "Voice Chat", "Training", "Goal", "Season", "Server", "Keybinds", "Settings"};
-    private static final int T_OVERVIEW = 0, T_COMBO = 1, T_TEAM = 2, T_AUCTIONS = 3, T_TRIMS = 4, T_DISCORD = 5, T_PLAYERS = 6, T_VOICE = 7, T_TRAIN = 8, T_GOAL = 9, T_SEASON = 10, T_SERVER = 11, T_KEYS = 12, T_SETTINGS = 13;
+    private static final String[] TABS = {"Overview", "Combo", "Team", "Auctions", "Trims", "Discord", "Players", "Voice Chat", "Training", "Goal", "Season", "Server", "Keybinds", "Badges", "Themes", "Symbols", "Settings"};
+    private static final int T_OVERVIEW = 0, T_COMBO = 1, T_TEAM = 2, T_AUCTIONS = 3, T_TRIMS = 4, T_DISCORD = 5, T_PLAYERS = 6, T_VOICE = 7, T_TRAIN = 8, T_GOAL = 9, T_SEASON = 10, T_SERVER = 11, T_KEYS = 12, T_BADGES = 13, T_THEMES = 14, T_SYMBOLS = 15, T_SETTINGS = 16;
     /** Which bitmap in ICONS each tab uses. */
-    private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 12, 11, 13, 6};
+    private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 12, 11, 13, 14, 15, 16, 6};
     private static final String[] INTENSITY = {"Low", "Medium", "High"};
-    private static final String[] SET_CHIPS = {"Quick", "Layout", "Theme", "Custom", "Display", "Money", "Trackers", "Team", "Tabs"};
+    private static final String[] SET_CHIPS = {"Quick", "Layout", "Theme", "Display", "Money", "Trackers", "Team", "Tabs"};
     /** Page id behind each settings chip (id 3 was the removed Colors page, id 8 is the custom theme editor). */
-    private static final int[] SET_CHIP_ID = {9, 0, 1, 8, 2, 4, 5, 6, 7};
+    private static final int[] SET_CHIP_ID = {9, 0, 1, 2, 4, 5, 6, 7};
     private static final String[] SPEED = {"Slow", "Normal", "Fast"};
     private static final float[] SPEED_MUL = {0.6f, 1f, 1.5f};
     private static final String[] STYLE = {"Solid", "Soft", "Glass"};
@@ -482,22 +482,22 @@ public class ToggleScreen extends class_437 {
             case L_CLASSIC:
                 return new int[]{px + 8, py + 44 + p * tabStep, 104, tabH};
             case L_TABS: {
-                int x = px + 10;
-                for (int k = 0; k < p; k++) x += field_22793.method_1727(TABS[v[k]]) + 16 + 4;
-                return new int[]{x, py + 34, field_22793.method_1727(TABS[i]) + 16, 20};
+                int step = Math.min(30, (pw - 20) / v.length);
+                return new int[]{px + 10 + p * step, py + 34, step - 2, 20};
             }
             default:
                 return new int[]{px + 8, py + 44 + p * tabStep, 34, tabH};
         }
     }
 
-    private int dockX(int i) { return px + (pw - (vis().length * 38 - 8)) / 2 + Math.max(0, posOf(i)) * 38; }
+    private int dockStep() { return Math.min(36, (pw - 20) / vis().length); }
+    private int dockX(int i) { return px + (pw - (vis().length * dockStep() - dockStep() + 30)) / 2 + Math.max(0, posOf(i)) * dockStep(); }
 
     private int dockY() { return py + ph - 8 - 30; }
 
     private int[] wheelPos(int i) {
         int ccx = cx + cw / 2, ccy = top + (bottom - top) / 2;
-        int r = Math.max(30, Math.min(70, (bottom - top) / 2 - 26));
+        int r = Math.max(30, Math.min(100, (bottom - top) / 2 - 26));
         double a = -Math.PI / 2 + Math.max(0, posOf(i)) * 2 * Math.PI / vis().length;
         return new int[]{ccx + (int) Math.round(r * Math.cos(a)), ccy + (int) Math.round(r * Math.sin(a))};
     }
@@ -531,8 +531,8 @@ public class ToggleScreen extends class_437 {
         applyX = cx + cw - applyW;
         bottom = applyY - 8;
 
-        tabStep = Math.max(19, Math.min(34, (ph - 44 - 12 - (layout == L_CLASSIC ? 44 : 0)) / vis().length));
-        tabH = Math.min(28, tabStep - 4);
+        tabStep = Math.max(16, Math.min(34, (ph - 44 - 12 - (layout == L_CLASSIC ? 44 : 0)) / vis().length));
+        tabH = Math.max(16, Math.min(28, tabStep - 2));
 
         if (layout == L_DOCK) {
             for (int i : vis()) {
@@ -601,6 +601,9 @@ public class ToggleScreen extends class_437 {
             case T_SEASON -> initSeason();
             case T_SERVER -> initServer();
             case T_KEYS -> initKeys();
+            case T_BADGES -> initBadges();
+            case T_THEMES -> initCustom(top);
+            case T_SYMBOLS -> initSymbols();
             case T_SETTINGS -> initSettings();
             default -> { }
         }
@@ -1843,7 +1846,7 @@ public class ToggleScreen extends class_437 {
             int dw = dispCardW(), rx = cx + dw + 8;
             for (int k = 0; k < T_SETTINGS; k++) {
                 final String name = TABS[k];
-                int bx = k < 7 ? cx + 6 : rx + 6, by = y0 + 22 + (k % 7) * 18;
+                int bx = k < 8 ? cx + 6 : rx + 6, by = y0 + 22 + (k % 8) * 18;
                 hit("opt" + (60 + k), bx, by, dw - 12, 16, () -> {
                     TabPrefs.toggle(name);
                     method_25426();
@@ -1869,6 +1872,9 @@ public class ToggleScreen extends class_437 {
             case T_SEASON -> seasonView == 1 ? (seasonArm == 3 ? "Confirm rewind" : "Rewind") : seasonArm == 1 ? "Confirm end season" : "End season";
             case T_SERVER -> "Refresh list";
             case T_KEYS -> "Clear all keys";
+            case T_BADGES -> "Refresh list";
+            case T_THEMES -> "Save and use theme";
+            case T_SYMBOLS -> "Save symbol";
             case T_SETTINGS -> setChip == 8 ? "Save and use theme" : setChip == 2 ? "Reset display" : "Save settings";
             case T_TRAIN -> trainPage == P_CPS ? "Reset CPS" : trainPage == P_REACT ? "Reset reaction" : trainPage == P_BURST ? "Reset burst" : ((trainPage == P_HOT ? hotRunning : trainPage == P_TRACK ? trackRunning : trainPage == P_MEM ? memRunning : aimRunning) ? "Stop" : "Start round");
             default -> "Reset preview";
@@ -1894,6 +1900,9 @@ public class ToggleScreen extends class_437 {
             case T_GOAL -> addGoal();
             case T_SEASON -> { if (seasonView == 1) seasonAct(3); else seasonEnd(); }
             case T_SERVER -> method_25426();
+            case T_THEMES -> ctSave();
+            case T_SYMBOLS -> { Badges.save(); status = class_2561.method_43470(Badges.on ? "Symbol saved" : "Symbol saved. Turn badges on to show it"); method_25426(); }
+            case T_BADGES -> { Badges.save(); status = class_2561.method_43470("Checking who has the mod"); method_25426(); }
             case T_KEYS -> { for (int i = 0; i < Keybinds.LABELS.length; i++) Keybinds.set(i, 0); bindingKey = -1; status = class_2561.method_43470("All extra keys cleared"); }
             case T_SETTINGS -> {
                 if (setChip == 8) ctSave();
@@ -2253,6 +2262,57 @@ public class ToggleScreen extends class_437 {
              "................",
              "................",
              "................",
+             "................"},
+            // 14 badges (star)
+            {"................",
+             ".......##.......",
+             ".......##.......",
+             "......####......",
+             "......####......",
+             "##############..",
+             ".############...",
+             "..##########....",
+             "...########.....",
+             "...########.....",
+             "..####..####....",
+             "..###....###....",
+             ".##........##...",
+             "................",
+             "................",
+             "................"},
+            // 15 themes (palette)
+            {"................",
+             "................",
+             ".....######.....",
+             "...##########...",
+             "..##..####..##..",
+             "..##..####..##..",
+             ".##############.",
+             ".##..#########..",
+             ".##..########...",
+             ".#########......",
+             "..#######..##...",
+             "..########.##...",
+             "...#########....",
+             ".....#####......",
+             "................",
+             "................"},
+            // 16 symbols (smiley)
+            {"................",
+             ".....######.....",
+             "...##......##...",
+             "..#..........#..",
+             "..#..##..##..#..",
+             ".#...##..##...#.",
+             ".#............#.",
+             ".#............#.",
+             ".#..#......#..#.",
+             "..#..######..#..",
+             "..#..........#..",
+             "...##......##...",
+             ".....######.....",
+             "................",
+             "................",
              "................"}
     };
 
@@ -2295,7 +2355,7 @@ public class ToggleScreen extends class_437 {
         openT = Math.min(1f, openT + adt * 3f);
         tabT = Math.min(1f, tabT + adt * 2.2f);
 
-        theme = (tab == T_SETTINGS && setChip == 8) ? draftTheme() : Theme.byId(Config.theme); // the Custom page previews live on the whole panel
+        theme = tab == T_THEMES ? draftTheme() : Theme.byId(Config.theme); // the Custom page previews live on the whole panel
         int tA = customOn ? customAccent : theme.accent(), tA2 = customOn ? customAccent2 : theme.accent2();
         if (!colorsInit) { cAccent = tA; cAccent2 = tA2; cBg = theme.bg(); cCard = theme.card(); cLine = theme.line(); colorsInit = true; }
         float k = Math.min(1f, dt * 6f);
@@ -2351,6 +2411,9 @@ public class ToggleScreen extends class_437 {
             case T_SEASON -> drawSeason(g, mx, my);
             case T_SERVER -> drawServer(g);
             case T_KEYS -> drawKeys(g);
+            case T_BADGES -> drawBadges(g);
+            case T_THEMES -> drawCustomPage(g, top);
+            case T_SYMBOLS -> drawSymbols(g, mx, my);
                 case T_SETTINGS -> drawSettings(g);
                 default -> drawTrims(g, mx, my);
             }
@@ -2433,12 +2496,12 @@ public class ToggleScreen extends class_437 {
             float sel = ease("tabsel" + i, tab == i ? 1 : 0, 14);
             if (sel < 0.9f) round(g, r[0], r[1], r[2], r[3], alpha(cAccent, 0.06f + 0.14f * hv));
             if (sel > 0.5f) round(g, r[0], r[1], r[2], r[3], alpha(cAccent, 0.95f));
-            text(g, TABS[i], r[0] + 8, r[1] + 6, mix(TEXT, cBg, sel));
+            icon(g, i, r[0] + (r[2] - ICON_PX) / 2, r[1] + 2, mix(TEXT, cBg, sel), mix(cBg, cAccent, sel));
         }
     }
 
     private void drawDock(class_332 g) {
-        int dockW = vis().length * 38 - 8;
+        int dockW = vis().length * dockStep() - dockStep() + 30;
         round(g, dockX(0) - 10, dockY() - 8, dockW + 20, 46, mix(cCard, cBg, 0.3f));
         for (int i : vis()) {
             float hv = ease("dock" + i, hov("tab" + i) ? 1 : 0, 16);
@@ -2493,6 +2556,9 @@ public class ToggleScreen extends class_437 {
                 tooltip(g, s, r[0] + r[2] + 6, r[1] + (r[3] - 16) / 2, false);
             } else if (layout == L_DOCK) {
                 tooltip(g, s, dockX(i) + 15, dockY() - 26, true);
+            } else if (layout == L_TABS) {
+                int[] r = navRect(i);
+                tooltip(g, s, Math.max(px + 50, Math.min(px + pw - 50, r[0] + r[2] / 2)), r[1] + 24, true);
             }
         }
     }
@@ -2818,16 +2884,16 @@ public class ToggleScreen extends class_437 {
     }
 
     private void drawTabsPage(class_332 g, int y0) {
-        int dw = dispCardW(), rx = cx + dw + 8, ch = 7 * 18 + 28;
+        int dw = dispCardW(), rx = cx + dw + 8, ch = 8 * 18 + 40;
         card(g, cx, y0, dw, ch);
         card(g, rx, y0, dw, ch);
         bold(g, "Show these tabs", cx + 8, y0 + 7, TEXT);
         bold(g, "More", rx + 8, y0 + 7, TEXT);
         for (int k = 0; k < T_SETTINGS; k++) {
-            int bx = k < 7 ? cx + 6 : rx + 6, by = y0 + 22 + (k % 7) * 18;
+            int bx = k < 8 ? cx + 6 : rx + 6, by = y0 + 22 + (k % 8) * 18;
             optionRow(g, 60 + k, bx, by, dw - 12, TABS[k], null, !TabPrefs.isHidden(TABS[k]));
         }
-        text(g, fit("Settings always stays on.", dw - 16), rx + 8, y0 + 22 + 6 * 18 + 4, muted());
+        text(g, fit("Settings always stays on.", dw - 16), rx + 8, y0 + 22 + 8 * 18 + 2, muted());
     }
 
     private void optionRow(class_332 g, int i, int x, int y, int w, String label, String value, boolean on) {
@@ -3834,16 +3900,115 @@ public class ToggleScreen extends class_437 {
         setOpt(g, 84, rx + 4, y0 + 22, lw - 8, "Show Sixbell badges", Badges.on, () -> { Badges.on = !Badges.on; Badges.save(); });
         if (init) {
             setBox("Badge server address", rx + 8, y0 + 52, f, Badges.url, v -> { Badges.url = v.trim(); Badges.save(); });
-            hit("qsym", rx + 8, y0 + 78, half, 18, () -> { Badges.symbol = (Badges.symbol + 1) % Badges.SYMBOLS.length; Badges.save(); });
-            hit("qcol", rx + 8 + half + 6, y0 + 78, half, 18, () -> { Badges.color = (Badges.color + 1) % Badges.COLOR_NAMES.length; Badges.save(); });
+            hit("qsym", rx + 8, y0 + 78, half, 18, Badges::nextSymbol);
+            hit("qcol", rx + 8 + half + 6, y0 + 78, half, 18, Badges::nextColor);
         } else {
             for (Object[] sb : setBoxes) field(g, (class_342) sb[0], cx + (Integer) sb[2], (Integer) sb[3], (Integer) sb[4], (String) sb[1], curMx, curMy);
-            chip(g, "qsym", new int[]{rx + 8, y0 + 78, half, 18}, Badges.SYMBOL_NAMES[Badges.symbol], 0f, cAccent);
-            chip(g, "qcol", new int[]{rx + 8 + half + 6, y0 + 78, half, 18}, Badges.COLOR_NAMES[Badges.color], 0f, cAccent);
+            chip(g, "qsym", new int[]{rx + 8, y0 + 78, half, 18}, Badges.symbol, 0f, cAccent);
+            chip(g, "qcol", new int[]{rx + 8 + half + 6, y0 + 78, half, 18}, Badges.colorName(), 0f, cAccent);
             text(g, fit(Badges.status, f), rx + 8, y0 + 102, muted());
             setNote(g, "Sends your UUID and a hashed server", rx + 8, y0 + 118, f);
             setNote(g, "address to that server while on.", rx + 8, y0 + 130, f);
         }
+    }
+
+    // ---- badges tab: who else has Sixbell Studios ----
+    private int badgePage = 0;
+
+    private int badgeRows() { return Math.max(1, (bottom - top - 66) / 18); }
+
+    /** Online players, the ones with the mod first. */
+    private List<class_640> badgeList() {
+        List<class_640> l = onlinePlayers();
+        l.sort(Comparator.comparing((class_640 p) -> Badges.of(p.method_2966().id()) == null));
+        return l;
+    }
+
+    private void initBadges() {
+        Badges.load();
+        int q = (cw - 16 - 12) / 4;
+        hit("bon", cx + 8, top + 22, q, 18, () -> { Badges.on = !Badges.on; Badges.save(); });
+        hit("bsym", cx + 8 + (q + 4), top + 22, q, 18, Badges::nextSymbol);
+        hit("bcol", cx + 8 + 2 * (q + 4), top + 22, q, 18, Badges::nextColor);
+        hit("bsrv", cx + 8 + 3 * (q + 4), top + 22, q, 18, () -> { setChip = 9; setTab(T_SETTINGS); });
+        hit("bprev", cx + cw - 46, top + 4, 18, 14, () -> badgePage--);
+        hit("bnext", cx + cw - 24, top + 4, 18, 14, () -> badgePage++);
+    }
+
+    private void drawBadges(class_332 g) {
+        card(g, cx, top, cw, bottom - top);
+        List<class_640> all = badgeList();
+        int rows = badgeRows(), pages = Math.max(1, (all.size() + rows - 1) / rows);
+        badgePage = clampi(badgePage, 0, pages - 1);
+        bold(g, "Sixbell badges", cx + 8, top + 8, TEXT);
+        chip(g, "bprev", new int[]{cx + cw - 46, top + 4, 18, 14}, "<", 0, cAccent);
+        chip(g, "bnext", new int[]{cx + cw - 24, top + 4, 18, 14}, ">", 0, cAccent);
+        int q = (cw - 16 - 12) / 4;
+        String[] keys = {"bon", "bsym", "bcol", "bsrv"};
+        String[] labels = {Badges.on ? "On" : "Off", Badges.symbol, Badges.colorName(), "Server"};
+        for (int i = 0; i < 4; i++) chip(g, keys[i], new int[]{cx + 8 + i * (q + 4), top + 22, q, 18}, labels[i], i == 0 && Badges.on ? 1f : 0f, cAccent);
+        text(g, fit(Badges.status, cw - 16), cx + 8, top + 46, muted());
+        if (all.isEmpty()) { text(g, "Join a world or server to see players", cx + 8, top + 62, muted()); return; }
+        for (int i = 0; i < rows; i++) {
+            int idx = badgePage * rows + i;
+            if (idx >= all.size()) break;
+            class_640 info = all.get(idx);
+            int ry = top + 60 + i * 18;
+            try { class_7532.method_52722(g, info.method_52810(), cx + 8, ry, 12); } catch (Exception ignored) { }
+            class_2561 name = Badges.decorate(info.method_2966().id(), class_2561.method_43470(info.method_2966().name()));
+            g.method_27535(field_22793, name, cx + 26, ry + 3, TEXT);
+            boolean has = Badges.of(info.method_2966().id()) != null;
+            String tag = has ? "Has Sixbell" : "No mod";
+            text(g, tag, cx + cw - 8 - field_22793.method_1727(tag), ry + 3, has ? GREEN : muted());
+        }
+    }
+
+    // ---- symbols tab: make your own badge ----
+    private class_342 symBox, rgbBox;
+
+    private void initSymbols() {
+        Badges.load();
+        int lw = (cw - 8) / 2, rx = cx + lw + 8, f = lw - 16;
+        symBox = makeBox(cx + 8, top + 34, f, Badges.symbol, v -> { Badges.symbol = Badges.clean(v); Badges.save(); }, false);
+        rgbBox = makeBox(rx + 8, top + 34, f, String.format(Locale.ROOT, "%06X", Badges.color), v -> {
+            int c = Theme.parseHex(v);
+            if (c >= 0 || v.trim().equalsIgnoreCase("FFFFFF")) { Badges.color = c & 0xFFFFFF; Badges.save(); }
+        }, false);
+        for (int i = 0; i < Badges.SYMBOLS.length; i++) {
+            final String s = Badges.SYMBOLS[i];
+            hit("sym" + i, cx + 8 + (i % 8) * (f / 8), top + 60 + (i / 8) * 20, f / 8 - 2, 18, () -> { Badges.symbol = s; Badges.save(); method_25426(); });
+        }
+        for (int i = 0; i < 12; i++) {
+            final int c = CT_PALETTE[i] & 0xFFFFFF;
+            hit("scol" + i, rx + 8 + (i % 6) * (f / 6), top + 60 + (i / 6) * 20, f / 6 - 2, 18, () -> { Badges.color = c; Badges.save(); method_25426(); });
+        }
+        hit("son", cx + 8, top + 156, f, 18, () -> { Badges.on = !Badges.on; Badges.save(); });
+    }
+
+    private void drawSymbols(class_332 g, int mx, int my) {
+        int lw = (cw - 8) / 2, rx = cx + lw + 8, f = lw - 16, h = bottom - top;
+        card(g, cx, top, lw, h);
+        card(g, rx, top, lw, h);
+        bold(g, "Symbol", cx + 8, top + 8, TEXT);
+        bold(g, "Colour", rx + 8, top + 8, TEXT);
+        if (symBox != null) field(g, symBox, cx + 8, top + 34, f, "Type your own (1-2 characters)", mx, my);
+        if (rgbBox != null) field(g, rgbBox, rx + 8, top + 34, f, "Hex colour", mx, my);
+        for (int i = 0; i < Badges.SYMBOLS.length; i++) {
+            int[] r = {cx + 8 + (i % 8) * (f / 8), top + 60 + (i / 8) * 20, f / 8 - 2, 18};
+            chip(g, "sym" + i, r, Badges.SYMBOLS[i], Badges.SYMBOLS[i].equals(Badges.symbol) ? 1f : 0f, cAccent);
+        }
+        for (int i = 0; i < 12; i++) {
+            int x = rx + 8 + (i % 6) * (f / 6), y = top + 60 + (i / 6) * 20;
+            if ((CT_PALETTE[i] & 0xFFFFFF) == Badges.color) g.method_25294(x - 1, y - 1, x + f / 6 - 1, y + 19, TEXT);
+            g.method_25294(x, y, x + f / 6 - 2, y + 18, CT_PALETTE[i]);
+        }
+        chip(g, "son", new int[]{cx + 8, top + 156, f, 18}, Badges.on ? "Badges: on" : "Badges: off", Badges.on ? 1f : 0f, cAccent);
+        text(g, "Preview", rx + 8, top + 108, muted());
+        class_2561 preview = class_2561.method_43473()
+                .method_10852(class_2561.method_43470(Badges.symbol + " ").method_54663(Badges.color))
+                .method_10852(class_2561.method_43470(class_310.method_1551().method_1548().method_1676()));
+        round(g, rx + 8, top + 120, f, 24, mix(cCard, cBg, 0.6f));
+        g.method_27535(field_22793, preview, rx + 16, top + 128, 0xFFFFFFFF);
     }
 
     // ---- keybinds tab ----

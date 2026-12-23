@@ -27,23 +27,24 @@ import java.util.UUID;
  * the small presence server (server/worker.js). Sends your UUID, a hash of the server address and your badge choice.
  */
 public final class Badges {
-    public static final String[] SYMBOLS = {"\u2726", "\u2605", "\u2764", "\u2666", "S"};
-    public static final String[] SYMBOL_NAMES = {"Spark", "Star", "Heart", "Diamond", "S"};
+    public static final String[] SYMBOLS = {"\u2726", "\u2605", "\u2764", "\u2666", "S", "\u2663", "\u2660", "\u266B",
+            "\u2600", "\u2601", "\u2602", "\u2620", "\u2622", "\u26A1", "\u2744", "\u262F",
+            "\u2654", "\u265E", "\u2694", "\u26CF", "\u2714", "\u2716", "\u25B2", "\u25CF"};
     public static final String[] COLOR_NAMES = {"Gold", "Aqua", "Pink", "Green", "Red", "White"};
-    private static final class_124[] COLORS = {class_124.field_1065, class_124.field_1075, class_124.field_1076,
-            class_124.field_1060, class_124.field_1061, class_124.field_1068};
+    public static final int[] COLORS = {0xFFAA00, 0x55FFFF, 0xFF55FF, 0x55FF55, 0xFF5555, 0xFFFFFF};
 
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("sixbell-badge.json");
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     public static boolean on = false;
     public static String url = "";
-    public static int symbol = 0, color = 0;
+    public static String symbol = SYMBOLS[0];
+    public static int color = COLORS[0];
     public static volatile String status = "Off";
     private static boolean loaded;
     private static int wait = 0;
-    /** uuid -> {symbol, color}. Replaced as a whole, so the render thread can read it freely. */
-    private static volatile Map<UUID, int[]> users = Map.of();
+    /** uuid -> badge. Replaced as a whole, so the render thread can read it freely. */
+    private static volatile Map<UUID, Look> users = Map.of();
     private static volatile String usersServer = "";
 
     private Badges() {}
@@ -56,8 +57,8 @@ public final class Badges {
             JsonObject o = JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
             if (o.has("on")) on = o.get("on").getAsBoolean();
             if (o.has("url")) url = o.get("url").getAsString();
-            if (o.has("symbol")) symbol = Math.floorMod(o.get("symbol").getAsInt(), SYMBOLS.length);
-            if (o.has("color")) color = Math.floorMod(o.get("color").getAsInt(), COLORS.length);
+            if (o.has("text")) symbol = clean(o.get("text").getAsString());
+            if (o.has("rgb")) color = o.get("rgb").getAsInt() & 0xFFFFFF;
         } catch (Exception ignored) {
         }
     }
@@ -67,25 +68,59 @@ public final class Badges {
             JsonObject o = new JsonObject();
             o.addProperty("on", on);
             o.addProperty("url", url);
-            o.addProperty("symbol", symbol);
-            o.addProperty("color", color);
+            o.addProperty("text", symbol);
+            o.addProperty("rgb", color);
             Files.writeString(FILE, o.toString());
         } catch (Exception ignored) {
         }
         wait = 0; // tell the server soon
     }
 
+    public record Look(String symbol, int color) {}
+
+    /** At most 2 visible characters, so a badge can't pose as a rank or hide text. Never empty. */
+    public static String clean(String s) {
+        StringBuilder out = new StringBuilder();
+        if (s != null) s.codePoints()
+                .filter(c -> c != 0xA7 && !Character.isWhitespace(c) && !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT)
+                .limit(2).forEach(out::appendCodePoint);
+        return out.length() == 0 ? SYMBOLS[0] : out.toString();
+    }
+
+    public static void nextSymbol() {
+        int i = java.util.Arrays.asList(SYMBOLS).indexOf(symbol);
+        symbol = SYMBOLS[(i + 1) % SYMBOLS.length];
+        save();
+    }
+
+    public static void nextColor() {
+        int next = 0;
+        for (int i = 0; i < COLORS.length; i++) if (COLORS[i] == color) next = (i + 1) % COLORS.length;
+        color = COLORS[next];
+        save();
+    }
+
+    public static String colorName() {
+        for (int i = 0; i < COLORS.length; i++) if (COLORS[i] == color) return COLOR_NAMES[i];
+        return String.format(java.util.Locale.ROOT, "#%06X", color);
+    }
+
+    /** This player's badge if they have the mod (and badges are on), else null. */
+    public static Look of(UUID id) {
+        if (!on || id == null) return null;
+        class_310 mc = class_310.method_1551();
+        if (mc.field_1724 != null && id.equals(mc.field_1724.method_5667())) return new Look(symbol, color);
+        String server = dev.esscodes.ServerData.currentKey();
+        return server != null && server.equals(usersServer) ? users.get(id) : null;
+    }
+
     /** The name with the badge in front, or the name unchanged. */
     public static class_2561 decorate(UUID id, class_2561 name) {
-        if (!on || id == null || name == null) return name;
-        class_310 mc = class_310.method_1551();
-        int[] b;
-        if (mc.field_1724 != null && id.equals(mc.field_1724.method_5667())) b = new int[]{symbol, color};
-        else b = dev.esscodes.ServerData.currentKey() != null && dev.esscodes.ServerData.currentKey().equals(usersServer) ? users.get(id) : null;
+        Look b = name == null ? null : of(id);
         if (b == null) return name;
         // siblings under an empty root, so the badge colour does not spill into the name
         return class_2561.method_43473()
-                .method_10852(class_2561.method_43470(SYMBOLS[b[0]] + " ").method_27692(COLORS[b[1]]))
+                .method_10852(class_2561.method_43470(b.symbol() + " ").method_54663(b.color()))
                 .method_10852(name);
     }
 
@@ -103,8 +138,8 @@ public final class Badges {
             JsonObject o = new JsonObject();
             o.addProperty("uuid", mc.field_1724.method_5667().toString());
             o.addProperty("server", HexFormat.of().formatHex(h));
-            o.addProperty("symbol", symbol);
-            o.addProperty("color", color);
+            o.addProperty("text", symbol);
+            o.addProperty("rgb", color);
             String base = url.trim().replaceAll("/+$", "");
             HttpRequest r = HttpRequest.newBuilder(URI.create(base + "/presence"))
                     .timeout(Duration.ofSeconds(10))
@@ -113,12 +148,11 @@ public final class Badges {
             HTTP.sendAsync(r, HttpResponse.BodyHandlers.ofString()).whenComplete((res, err) -> {
                 try {
                     if (err != null || res.statusCode() != 200) { status = "Can't reach the badge server"; return; }
-                    Map<UUID, int[]> m = new HashMap<>();
+                    Map<UUID, Look> m = new HashMap<>();
                     for (JsonElement e : JsonParser.parseString(res.body()).getAsJsonArray()) {
                         JsonObject j = e.getAsJsonObject();
-                        m.put(UUID.fromString(j.get("uuid").getAsString()), new int[]{
-                                Math.floorMod(j.get("symbol").getAsInt(), SYMBOLS.length),
-                                Math.floorMod(j.get("color").getAsInt(), COLORS.length)});
+                        m.put(UUID.fromString(j.get("uuid").getAsString()),
+                                new Look(clean(j.get("text").getAsString()), j.get("rgb").getAsInt() & 0xFFFFFF));
                     }
                     users = m;
                     usersServer = server;

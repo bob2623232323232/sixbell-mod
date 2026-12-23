@@ -9,12 +9,13 @@ export default {
     try { b = await request.json(); } catch { return new Response("bad json", { status: 400 }); }
     if (!b || !UUID.test(b.uuid) || !/^[0-9a-f]{64}$/.test(b.server))
       return new Response("bad request", { status: 400 });
-    const small = (n) => (Number.isInteger(n) && n >= 0 && n < 16 ? n : 0);
+    const text = typeof b.text === "string" ? Array.from(b.text).slice(0, 2).join("") : "";
+    const rgb = Number.isInteger(b.rgb) ? b.rgb & 0xffffff : 0xffaa00;
     const now = Math.floor(Date.now() / 1000);
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS p (uuid TEXT PRIMARY KEY, server TEXT, symbol INT, color INT, seen INT)").run();
-    await env.DB.prepare("INSERT OR REPLACE INTO p VALUES (?, ?, ?, ?, ?)")
-      .bind(b.uuid.toLowerCase(), b.server, small(b.symbol), small(b.color), now).run();
-    const { results } = await env.DB.prepare("SELECT uuid, symbol, color FROM p WHERE server = ? AND seen > ? LIMIT 500")
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS badges (uuid TEXT PRIMARY KEY, server TEXT, text TEXT, rgb INT, seen INT)").run();
+    await env.DB.prepare("INSERT OR REPLACE INTO badges VALUES (?, ?, ?, ?, ?)")
+      .bind(b.uuid.toLowerCase(), b.server, text, rgb, now).run();
+    const { results } = await env.DB.prepare("SELECT uuid, text, rgb FROM badges WHERE server = ? AND seen > ? LIMIT 500")
       .bind(b.server, now - 150).all();
     return Response.json(results);
   },
