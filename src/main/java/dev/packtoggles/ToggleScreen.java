@@ -54,13 +54,13 @@ public class ToggleScreen extends class_437 {
     private static final String[] TABS = {"Overview", "Combo", "Team", "Auctions", "Trims", "Discord", "Players", "Voice Chat", "Training", "Goal", "Season", "Server", "Keybinds", "Badges", "Themes", "Symbols", "Settings"};
     private static final int T_OVERVIEW = 0, T_COMBO = 1, T_TEAM = 2, T_AUCTIONS = 3, T_TRIMS = 4, T_DISCORD = 5, T_PLAYERS = 6, T_VOICE = 7, T_TRAIN = 8, T_GOAL = 9, T_SEASON = 10, T_SERVER = 11, T_KEYS = 12, T_BADGES = 13, T_THEMES = 14, T_SYMBOLS = 15, T_SETTINGS = 16;
     /** Tabs taken out of the panel. Their code is still here; delete a number to bring one back. */
-    private static final Set<Integer> REMOVED = Set.of(T_PLAYERS, T_VOICE, T_TRAIN, T_SEASON, T_SERVER, T_KEYS, T_SYMBOLS);
+    private static final Set<Integer> REMOVED = Set.of(T_COMBO, T_PLAYERS, T_VOICE, T_TRAIN, T_SEASON, T_SERVER, T_KEYS, T_SYMBOLS);
     /** Which bitmap in ICONS each tab uses. */
     private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 12, 11, 13, 14, 15, 16, 6};
     private static final String[] INTENSITY = {"Low", "Medium", "High"};
-    private static final String[] SET_CHIPS = {"Quick", "Layout", "Theme", "Display", "Money", "Trackers", "Team", "Tabs"};
+    private static final String[] SET_CHIPS = {"Main", "Money", "Look", "Tabs"};
     /** Page id behind each settings chip (id 3 was the removed Colors page, id 8 is the custom theme editor). */
-    private static final int[] SET_CHIP_ID = {9, 0, 1, 2, 4, 5, 6, 7};
+    private static final int[] SET_CHIP_ID = {9, 4, 1, 7};
     private static final String[] SPEED = {"Slow", "Normal", "Fast"};
     private static final float[] SPEED_MUL = {0.6f, 1f, 1.5f};
     private static final String[] STYLE = {"Solid", "Soft", "Glass"};
@@ -2756,7 +2756,7 @@ public class ToggleScreen extends class_437 {
         }
         int hy = bottom - 62;
         g.method_25294(rx + 10, hy - 3, rx + rw - 10, hy - 2, cLine);
-        text(g, fit("/trim /random /set /players /combo", rw - 20), rx + 10, hy + 2, cAccent2);
+        text(g, fit("/trim /random /set /players", rw - 20), rx + 10, hy + 2, cAccent2);
         text(g, fit("/run /say /fit /roll /rps /help", rw - 20), rx + 10, hy + 12, cAccent2);
         if (chatBox != null) field(g, chatBox, rx + 10, bottom - 28, rw - 20 - 52, "Message to Discord (Enter sends)", mx, my);
         chip(g, "dchat", new int[]{rx + rw - 10 - 48, bottom - 28, 48, 18}, "Send", 0, cAccent);
@@ -3755,22 +3755,6 @@ public class ToggleScreen extends class_437 {
         method_25426();
     }
 
-    private void ctCopy() {
-        class_310.method_1551().field_1774.method_1455(Theme.code(draftTheme()));
-        status = class_2561.method_43470("Theme code copied: paste it to a friend");
-    }
-
-    private void ctPaste() {
-        String clip = null;
-        try { clip = GLFW.glfwGetClipboardString(0L); } catch (Throwable ignored) { }
-        Theme t = Theme.fromCode(clip);
-        if (t == null) { status = class_2561.method_43470("The clipboard has no Sixbell theme code (it starts with SBT1;)"); return; }
-        ctLoad(t);
-        ctName = t.name();
-        status = class_2561.method_43470("Loaded \"" + t.name() + "\". Press Save and use theme to keep it.");
-        method_25426();
-    }
-
     private void ctLoadSaved() {
         List<Theme> cs = Theme.customs();
         if (cs.isEmpty()) { status = class_2561.method_43470("No saved custom themes yet"); return; }
@@ -3791,82 +3775,67 @@ public class ToggleScreen extends class_437 {
         method_25426();
     }
 
+    private static final String[] CT_BG_NAMES = {"Dark", "Black", "Navy", "Forest", "Wine", "Purple"};
+    private static final int[] CT_BGS = {0xFF1A1210, 0xFF08080A, 0xFF0C1020, 0xFF0C1810, 0xFF1C0A10, 0xFF160F22};
+
     private void initCustom(int y0) {
         if (!ctInit) { ctLoad(Theme.byId(Config.theme)); ctInit = true; }
-        int lw = (cw - 8) / 2, lx = cx, rx = cx + lw + 8, f = lw - 16, half = (f - 6) / 2;
-        setBox("Name", lx + 8, y0 + 30, f, ctName, v -> ctName = v);
-        for (int i = 0; i < 5; i++) {
-            final int idx = i;
-            int bx = lx + 8 + (i % 2) * (half + 6), by = y0 + 58 + (i / 2) * 28;
-            setBox(CT_LABELS[i], bx, by, half, ctHex[i], v -> {
-                ctHex[idx] = v;
-                int col = Theme.parseHex(v);
-                if (col >= 0) ctVal[idx] = col;
-            });
+        int lw = (cw - 8) / 2, lx = cx, rx = cx + lw + 8, f = lw - 16, half = (f - 6) / 2, third = (f - 8) / 3;
+        for (int i = 0; i < CT_BGS.length; i++) {
+            final int bg = CT_BGS[i];
+            hit("ctbg" + i, lx + 8 + (i % 3) * (third + 4), y0 + 34 + (i / 3) * 20, third, 18, () -> { ctBuild(bg, ctVal[3]); method_25426(); });
         }
-        hit("ctfx", lx + 8 + half + 6, y0 + 114, half, 18, () -> ctKind = (ctKind + 1) % Theme.Kind.values().length);
-        hit("ctsave", rx + 8, y0 + 80, f, 18, this::ctSave);
-        hit("ctcopy", rx + 8, y0 + 102, half, 18, this::ctCopy);
-        hit("ctpaste", rx + 8 + half + 6, y0 + 102, half, 18, this::ctPaste);
-        hit("ctload", rx + 8, y0 + 124, half, 18, this::ctLoadSaved);
-        hit("ctdel", rx + 8 + half + 6, y0 + 124, half, 18, this::ctDelete);
-        hit("ctrand", rx + 8, y0 + 146, half, 18, () -> ctGenerate(java.util.concurrent.ThreadLocalRandom.current().nextFloat()));
-        hit("ctmatch", rx + 8 + half + 6, y0 + 146, half, 18, this::ctMatch);
-        for (int i = 0; i < 5; i++) {
-            final int idx = i;
-            int bx = lx + 8 + (i % 2) * (half + 6), by = y0 + 58 + (i / 2) * 28;
-            hit("ctsel" + i, bx, by - 11, half, 10, () -> ctSel = idx);
-        }
-        for (int i = 0; i < CT_PALETTE.length; i++) {
+        for (int i = 0; i < 12; i++) {
             final int c = CT_PALETTE[i];
-            hit("ctp" + i, rx + 8 + (i % 12) * (f / 12), y0 + 180 + (i / 12) * 14, f / 12 - 2, 12, () -> {
-                ctSet(ctSel, c);
-                method_25426();
-            });
+            hit("ctp" + i, lx + 8 + (i % 6) * (f / 6), y0 + 90 + (i / 6) * 20, f / 6 - 3, 17, () -> { ctBuild(ctVal[0], c); method_25426(); });
         }
+        hit("ctfx", lx + 8, y0 + 148, f, 18, () -> ctKind = (ctKind + 1) % Theme.Kind.values().length);
+        setBox("Name", rx + 8, y0 + 88, f, ctName, v -> ctName = v);
+        hit("ctsave", rx + 8, y0 + 112, f, 18, this::ctSave);
+        hit("ctrand", rx + 8, y0 + 134, f, 18, () -> {
+            java.util.concurrent.ThreadLocalRandom r = java.util.concurrent.ThreadLocalRandom.current();
+            ctKind = r.nextInt(Theme.Kind.values().length);
+            ctBuild(CT_BGS[r.nextInt(CT_BGS.length)], CT_PALETTE[r.nextInt(12)]);
+            method_25426();
+        });
+        hit("ctload", rx + 8, y0 + 156, half, 18, this::ctLoadSaved);
+        hit("ctdel", rx + 8 + half + 6, y0 + 156, half, 18, this::ctDelete);
     }
 
     private void drawCustomPage(class_332 g, int y0) {
-        int lw = (cw - 8) / 2, lx = cx, rx = cx + lw + 8, h = Math.max(60, bottom - y0), f = lw - 16, half = (f - 6) / 2;
+        int lw = (cw - 8) / 2, lx = cx, rx = cx + lw + 8, h = Math.max(60, bottom - y0), f = lw - 16, half = (f - 6) / 2, third = (f - 8) / 3;
         card(g, lx, y0, lw, h);
         card(g, rx, y0, lw, h);
         setHead(g, "Make a theme", lx + 8, y0 + 7);
-        for (Object[] sb : setBoxes) field(g, (class_342) sb[0], cx + (Integer) sb[2], (Integer) sb[3], (Integer) sb[4], fit((String) sb[1], (Integer) sb[4]), curMx, curMy);
-        for (int i = 0; i < 5; i++) { // colour swatch next to each label (red frame = not a colour yet)
-            int bx = lx + 8 + (i % 2) * (half + 6) + half - 14, by = y0 + 58 + (i / 2) * 28 - 11;
-            boolean ok = Theme.parseHex(ctHex[i]) >= 0;
-            round(g, bx - 1, by - 1, 14, 10, ok ? cLine : RED);
-            round(g, bx, by, 12, 8, ctVal[i]);
+        text(g, "1. Background", lx + 8, y0 + 23, muted());
+        for (int i = 0; i < CT_BGS.length; i++)
+            chip(g, "ctbg" + i, new int[]{lx + 8 + (i % 3) * (third + 4), y0 + 34 + (i / 3) * 20, third, 18}, CT_BG_NAMES[i], ctVal[0] == CT_BGS[i] ? 1f : 0f, cAccent);
+        text(g, "2. Colour", lx + 8, y0 + 79, muted());
+        for (int i = 0; i < 12; i++) {
+            int x = lx + 8 + (i % 6) * (f / 6), y = y0 + 90 + (i / 6) * 20;
+            if (ctVal[3] == CT_PALETTE[i]) round(g, x - 2, y - 2, f / 6 + 1, 21, TEXT);
+            round(g, x, y, f / 6 - 3, 17, CT_PALETTE[i]);
         }
-        int sx0 = lx + 8 + (ctSel % 2) * (half + 6), sy0 = y0 + 58 + (ctSel / 2) * 28;
-        g.method_25294(sx0, sy0 + 19, sx0 + half, sy0 + 20, cAccent);
-        chip(g, "ctrand", new int[]{rx + 8, y0 + 146, half, 18}, "Surprise me", 0f, cAccent);
-        chip(g, "ctmatch", new int[]{rx + 8 + half + 6, y0 + 146, half, 18}, "Match accent", 0f, cAccent);
-        text(g, fit("Click a colour name, then a swatch", f), rx + 8, y0 + 168, muted());
-        for (int i = 0; i < CT_PALETTE.length; i++) {
-            int qx = rx + 8 + (i % 12) * (f / 12), qy = y0 + 180 + (i / 12) * 14;
-            g.method_25294(qx, qy, qx + f / 12 - 2, qy + 12, CT_PALETTE[i]);
-        }
-        text(g, "Effect", lx + 8 + half + 6, y0 + 114 - 10, muted());
+        text(g, "3. Effect", lx + 8, y0 + 137, muted());
         String k = Theme.Kind.values()[ctKind].name();
-        chip(g, "ctfx", new int[]{lx + 8 + half + 6, y0 + 114, half, 18}, k.charAt(0) + k.substring(1).toLowerCase(Locale.ROOT), 0f, cAccent);
+        chip(g, "ctfx", new int[]{lx + 8, y0 + 148, f, 18}, k.charAt(0) + k.substring(1).toLowerCase(Locale.ROOT), 0f, cAccent);
 
         setHead(g, "Preview", rx + 8, y0 + 7);
         Theme d = draftTheme();
-        int px0 = rx + 8, py0 = y0 + 22, pw0 = f, ph0 = 50;
-        round(g, px0 - 1, py0 - 1, pw0 + 2, ph0 + 2, d.line());
-        round(g, px0, py0, pw0, ph0, d.bg());
-        round(g, px0 + 6, py0 + 6, pw0 - 12, ph0 - 12, d.card());
+        int px0 = rx + 8, py0 = y0 + 22, ph0 = 50;
+        round(g, px0 - 1, py0 - 1, f + 2, ph0 + 2, d.line());
+        round(g, px0, py0, f, ph0, d.bg());
+        round(g, px0 + 6, py0 + 6, f - 12, ph0 - 12, d.card());
         g.method_25294(px0 + 6, py0 + 9, px0 + 9, py0 + ph0 - 9, d.accent());
-        text(g, fit(ctName.isEmpty() ? "My theme" : ctName, pw0 - 64), px0 + 15, py0 + 11, TEXT);
+        text(g, fit(ctName.isEmpty() ? "My theme" : ctName, f - 64), px0 + 15, py0 + 11, TEXT);
         text(g, "$ 1,234,567", px0 + 15, py0 + 24, d.accent2());
-        disc(g, px0 + pw0 - 20, py0 + 17, 4, d.accent());
-        disc(g, px0 + pw0 - 20, py0 + 30, 4, d.accent2());
-        chip(g, "ctsave", new int[]{rx + 8, y0 + 80, f, 18}, "Save and use theme", 1f, cAccent);
-        chip(g, "ctcopy", new int[]{rx + 8, y0 + 102, half, 18}, "Copy code", 0f, cAccent);
-        chip(g, "ctpaste", new int[]{rx + 8 + half + 6, y0 + 102, half, 18}, "Paste code", 0f, cAccent);
-        chip(g, "ctload", new int[]{rx + 8, y0 + 124, half, 18}, "Load saved (" + Theme.customCount() + ")", 0f, cAccent);
-        chip(g, "ctdel", new int[]{rx + 8 + half + 6, y0 + 124, half, 18}, "Delete", 0f, RED);
+        disc(g, px0 + f - 20, py0 + 17, 4, d.accent());
+        disc(g, px0 + f - 20, py0 + 30, 4, d.accent2());
+        for (Object[] sb : setBoxes) field(g, (class_342) sb[0], cx + (Integer) sb[2], (Integer) sb[3], (Integer) sb[4], fit((String) sb[1], (Integer) sb[4]), curMx, curMy);
+        chip(g, "ctsave", new int[]{rx + 8, y0 + 112, f, 18}, "Save and use theme", 1f, cAccent);
+        chip(g, "ctrand", new int[]{rx + 8, y0 + 134, f, 18}, "Surprise me", 0f, cAccent);
+        chip(g, "ctload", new int[]{rx + 8, y0 + 156, half, 18}, "Load saved (" + Theme.customCount() + ")", 0f, cAccent);
+        chip(g, "ctdel", new int[]{rx + 8 + half + 6, y0 + 156, half, 18}, "Delete", 0f, RED);
     }
 
     private static final int[] CT_PALETTE = {
@@ -3878,21 +3847,13 @@ public class ToggleScreen extends class_437 {
         ctHex[i] = hex6(c);
     }
 
-    /** Builds background, card and line colours that go with the accent. */
-    private void ctMatch() {
-        float[] hsb = java.awt.Color.RGBtoHSB(ctVal[3] >> 16 & 255, ctVal[3] >> 8 & 255, ctVal[3] & 255, null);
-        float s = Math.min(0.55f, hsb[1]);
-        ctSet(0, java.awt.Color.HSBtoRGB(hsb[0], s, 0.09f));
-        ctSet(1, java.awt.Color.HSBtoRGB(hsb[0], s, 0.15f));
-        ctSet(2, java.awt.Color.HSBtoRGB(hsb[0], s, 0.26f));
-        ctSet(4, java.awt.Color.HSBtoRGB((hsb[0] + 0.09f) % 1f, hsb[1] * 0.7f, 1f));
-        method_25426();
-    }
-
-    private void ctGenerate(float hue) {
-        ctSet(3, java.awt.Color.HSBtoRGB(hue, 0.7f, 1f));
-        ctKind = java.util.concurrent.ThreadLocalRandom.current().nextInt(Theme.Kind.values().length);
-        ctMatch();
+    /** All five theme colours from the two the player picks. */
+    private static void ctBuild(int bg, int accent) {
+        ctSet(0, bg);
+        ctSet(1, mix(bg, 0xFFFFFFFF, 0.07f));
+        ctSet(2, mix(bg, accent, 0.25f));
+        ctSet(3, accent);
+        ctSet(4, mix(accent, 0xFFFFFFFF, 0.45f));
     }
 
     // ---- settings > Quick: the things people change most, on one page ----
@@ -3909,9 +3870,6 @@ public class ToggleScreen extends class_437 {
         setOpt(g, 83, lx + 4, y0 + 76, lw - 8, "Bot connects on join", DiscordBot.autoConnect, () -> { DiscordBot.autoConnect = !DiscordBot.autoConnect; savePrefs(); });
         setHead(g, "Balance check", lx + 8, y0 + 100);
         setSeg(g, "qbm", lx + 8, y0 + 114, f, new String[]{"Auto", "Once", "Off"}, Math.max(0, Math.min(2, c.balMode)), i -> { c.balMode = i; dev.esscodes.Config.save(); });
-        setSeg(g, "qgo", lx + 8, y0 + 140, f, new String[]{"Theme"}, -1, i -> {
-            setChip = 1;
-        });
 
         setHead(g, "Player badge", rx + 8, y0 + 7);
         setOpt(g, 84, rx + 4, y0 + 22, lw - 8, "Show Sixbell badges", Badges.on, () -> { Badges.on = !Badges.on; Badges.save(); });

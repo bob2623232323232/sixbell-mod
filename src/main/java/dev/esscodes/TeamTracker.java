@@ -205,6 +205,10 @@ public final class TeamTracker {
     /** Returns true if the line was a teammate's balance and should be hidden. */
     public static boolean onChat(String s) {
         if (pending == null) return false;
+        if (BalParser.isCombatBlock(s)) { // in combat: not a missing command, just ask again later
+            pending = null;
+            return Config.get().hideBalReply && !s.toLowerCase(Locale.ROOT).contains("log");
+        }
         if (BalanceTracker.isUnknownCommand(s)) {
             if (BalanceTracker.playerJustSentCommand()) return false;
             pending = null;

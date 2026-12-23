@@ -415,7 +415,6 @@ public final class DiscordBot {
                 choices(opt("pattern", "Trim pattern", 3, false), ToggleScreen.PATTERNS),
                 choices(opt("material", "Trim material", 3, false), ToggleScreen.MATS)));
         a.add(cmd("players", "List the players on the server you are on"));
-        a.add(cmd("combo", "Show your combo tracker"));
         a.add(cmd("say", "Say something in the Minecraft chat as you", opt("message", "What to say (no / commands)", 3, true)));
         a.add(cmd("fit", "Roll a random armor trim and get a fit score"));
         a.add(cmd("roll", "Roll dice",
@@ -638,7 +637,7 @@ public final class DiscordBot {
     private static String run(String cmd, Map<String, String> o) {
         switch (cmd) {
             case "help":
-                return "**Sixbell Studios bot**\n`/trim` `/random` `/set` `/players` `/combo`\n"
+                return "**Sixbell Studios bot**\n`/trim` `/random` `/set` `/players`\n"
                         + "In game: `/say`\nFun: `/fit` `/roll` `/flip` `/8ball` `/rps`";
             case "trim": return ToggleScreen.loadoutText();
             case "random": return ToggleScreen.randomTrim();
@@ -648,7 +647,6 @@ public final class DiscordBot {
                 return sb.length() == 0 ? "Pick at least one option. Right now: " + ToggleScreen.loadoutText() : ToggleScreen.setLoadout(sb.toString());
             }
             case "players": return onGame(ToggleScreen::playersText);
-            case "combo": return "Combo **" + dev.esscodes.ComboTracker.current() + "**, best **" + dev.esscodes.ComboTracker.best() + "**, total hits " + dev.esscodes.ComboTracker.totalHits();
             case "say": return say(o.getOrDefault("message", ""));
             case "fit": return Fun.fit();
             case "roll": return Fun.roll(num(o.get("sides"), 20), num(o.get("dice"), 1));

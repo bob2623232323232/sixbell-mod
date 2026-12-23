@@ -3,6 +3,12 @@
 Client-side Fabric mod: one panel (RIGHT SHIFT) with money / combo / team / auction trackers,
 a 3D armor-trim preview, Discord bot + chat bridge, players, voice chat info and training.
 
+## What's new in 1.5.4
+- The balance check no longer switches itself off when the server blocks commands in combat. It tries again.
+- Removed the Combo tab and combo tracking.
+- Simpler theme maker: pick a background, a colour and an effect.
+- Settings has four pages: Main, Money, Look and Tabs.
+
 ## What's new in 1.5.3
 - Fewer hotkeys: Refresh balance, Refresh team, Bot on / off and Money HUD on / off.
 

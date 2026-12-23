@@ -190,10 +190,8 @@ public final class BalanceTracker {
         if (c.balMode == 1 && answered && !manual) return; // Once: already got this server's balance
         if (expecting && now > expectUntil) {
             expecting = false;
-            if (++misses >= 3 && !everAnswered) { // never answered: this server doesn't have it
-                unavailable = true;
-                unavailableWhy = "No reply to /" + c.balCommand + " on this server";
-                return;
+            if (++misses >= 3 && !everAnswered) { // silent so far (combat, lag, no /bal): slow down, don't stop
+                nextAt = Math.max(nextAt, now + 60_000);
             }
         }
         if (!expecting && now >= nextAt) {
@@ -216,6 +214,12 @@ public final class BalanceTracker {
             return true;
         }
         if (!expecting) return false;
+        if (BalParser.isCombatBlock(msg)) { // blocked for now, not missing: try again soon and never give up
+            expecting = false;
+            nextAt = nowMs + 10_000;
+            if (Config.get().balMode == 1) answered = false;
+            return Config.get().hideBalReply && !playerJustSentCommand() && !msg.toLowerCase(java.util.Locale.ROOT).contains("log");
+        }
         if (!msg.startsWith("<") && isUnknownCommand(msg)) {
             if (playerJustSentCommand()) return false; // their typo, not our /bal
             expecting = false;
