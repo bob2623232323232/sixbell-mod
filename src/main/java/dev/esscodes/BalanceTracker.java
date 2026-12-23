@@ -39,6 +39,9 @@ public final class BalanceTracker {
     private static boolean unavailable;
     private static String unavailableWhy = "";
     private static long hideHereUntil;
+    /** This server has answered /bal at least once, so silence later (lag) must not switch the check off. */
+    private static boolean everAnswered;
+    private static Object lastWorld;
     /** Once mode: this server connection already answered, so no more /bal is sent until you rejoin or press R. */
     private static boolean answered;
     /** The R button was pressed: send one /bal now even if the mode is Once (and already answered) or Off. */
@@ -146,20 +149,31 @@ public final class BalanceTracker {
             misses = 0;
             expecting = false;
             answered = false;
+            everAnswered = false;
+            lastWorld = mc.field_1687;
             nextAt = now + 4000; // let the server finish sending the join messages first
+        }
+        if (mc.field_1687 != lastWorld) { // proxy servers move you lobby -> game on one connection
+            lastWorld = mc.field_1687;
+            unavailable = false;
+            unavailableWhy = "";
+            misses = 0;
+            expecting = false;
+            nextAt = now + 4000;
         }
         if (unavailable) return;
         if (c.balMode == 1 && answered && !manual) return; // Once: already got this server's balance
         if (expecting && now > expectUntil) {
             expecting = false;
-            if (++misses >= 3) { // three silent /bal in a row: this server doesn't have it
+            if (++misses >= 3 && !everAnswered) { // never answered: this server doesn't have it
                 unavailable = true;
                 unavailableWhy = "No reply to /" + c.balCommand + " on this server";
                 return;
             }
         }
         if (!expecting && now >= nextAt) {
-            String cmd = c.balCommand.startsWith("/") ? c.balCommand.substring(1) : c.balCommand;
+            String cmd = c.balCommand.trim().replaceFirst("^/+", "");
+            if (cmd.isEmpty()) cmd = "bal";
             expecting = true;
             expectUntil = now + 5000;
             nextAt = now + (c.balMode == 1 ? 8000L : Math.max(5, c.balIntervalSeconds) * 1000L); // Once: retry soon if there was no reply
@@ -177,42 +191,54 @@ public final class BalanceTracker {
             return true;
         }
         if (!expecting) return false;
-        if (isUnknownCommand(msg)) {
+        if (!msg.startsWith("<") && isUnknownCommand(msg)) {
             expecting = false;
             unavailable = true;
             unavailableWhy = "This server has no /" + Config.get().balCommand;
             hideHereUntil = nowMs + 1500;
             return true;
         }
-        Config c = Config.get();
-        if (!c.balRegex.equals(cachedRegex)) {
-            try {
-                cachedPattern = Pattern.compile(c.balRegex);
-            } catch (Exception e) {
-                cachedPattern = Pattern.compile(Config.DEFAULT_BAL_REGEX);
-            }
-            cachedRegex = c.balRegex;
-        }
         // lines like "<Steve> I have $500" are other players talking, not our /bal reply
         if (msg.startsWith("<")) return false;
-        Matcher m = cachedPattern.matcher(msg);
-        if (!m.find()) return false;
-        // "Rank Name: I have $ 5K" / "Name \u00bb ..." is somebody chatting, not the server's reply
-        String before = msg.substring(0, m.start());
-        boolean labelled = before.toLowerCase(java.util.Locale.ROOT).matches(".*\\b(balance|bal|money|you have|purse|coins)\\b.*");
-        if (!labelled && (before.contains(":") || before.contains("\u00bb") || before.contains(">"))) return false;
-        try {
-            double v = AuctionTracker.parse(m.group(1));
-            if (v < 0) return false;
-            record(v);
-            expecting = false;
-            answered = true;
-            misses = 0;
-            unavailable = false;
-            return c.hideBalReply;
-        } catch (Exception e) {
-            return false;
+        double v = read(msg, class_310.method_1551().method_1548().method_1676());
+        if (Double.isNaN(v)) return false;
+        record(v);
+        expecting = false;
+        answered = true;
+        everAnswered = true;
+        misses = 0;
+        unavailable = false;
+        return Config.get().hideBalReply;
+    }
+
+    /** The balance in a reply: the player's own regex first (if they changed it in config.json), then BalParser. */
+    static double read(String msg, String name) {
+        Config c = Config.get();
+        if (!Config.DEFAULT_BAL_REGEX.equals(c.balRegex)) {
+            try {
+                if (!c.balRegex.equals(cachedRegex)) {
+                    cachedRegex = c.balRegex;
+                    cachedPattern = Pattern.compile(c.balRegex);
+                }
+                Matcher m = cachedPattern == null || msg.startsWith("<") ? null : cachedPattern.matcher(msg);
+                if (m != null && m.find()) {
+                    double v = AuctionTracker.parse(m.group(1));
+                    if (v >= 0) return v;
+                }
+            } catch (Exception ignored) {
+                cachedPattern = null;
+            }
         }
+        return BalParser.parse(msg, c.balWord, name);
+    }
+
+    /** The command or reply word was edited: try again shortly (after they finish typing). */
+    public static synchronized void settingsChanged() {
+        expecting = false;
+        unavailable = false;
+        answered = false;
+        misses = 0;
+        nextAt = System.currentTimeMillis() + 3000;
     }
 
     private static void record(double v) {
