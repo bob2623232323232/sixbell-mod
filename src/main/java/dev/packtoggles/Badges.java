@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A badge next to the names of players who also use Sixbell Studios. On by default once DEFAULT_URL is set to
+ * A badge next to the names of players who also use Sixbell Studios. Asks once first; after that it stays on. Set DEFAULT_URL to
  * the address of the small presence server (server/worker.js). Sends your UUID, a hash of the server address and your badge choice.
  */
 public final class Badges {
@@ -39,9 +39,9 @@ public final class Badges {
     /** Paste your deployed Worker address here so nobody else has to type it. */
     private static final String DEFAULT_URL = "";
 
-    public static boolean on = true;
+    public static int consent = 0;
     public static String url = DEFAULT_URL;
-    private static boolean told = false;
+    private static boolean told = false; // the chat reminder, once per game start
     public static int symbol = 1, color = 0;
     public static volatile String status = "Off";
     private static boolean loaded;
@@ -60,9 +60,7 @@ public final class Badges {
             JsonObject o = JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
             String saved = o.has("url") ? o.get("url").getAsString() : "";
             if (!saved.isBlank()) url = saved;
-            // "off" from an older version with no address was only the old default, not a choice
-            if (o.has("on") && (o.has("told") || !saved.isBlank())) on = o.get("on").getAsBoolean();
-            if (o.has("told")) told = o.get("told").getAsBoolean();
+            if (o.has("consent")) consent = o.get("consent").getAsInt();
             if (o.has("symbol")) symbol = Math.floorMod(o.get("symbol").getAsInt(), SYMBOLS.length);
             if (o.has("color")) color = Math.floorMod(o.get("color").getAsInt(), COLORS.length);
         } catch (Exception ignored) {
@@ -72,9 +70,8 @@ public final class Badges {
     public static void save() {
         try {
             JsonObject o = new JsonObject();
-            o.addProperty("on", on);
+            o.addProperty("consent", consent);
             o.addProperty("url", url.equals(DEFAULT_URL) ? "" : url);
-            o.addProperty("told", told);
             o.addProperty("symbol", symbol);
             o.addProperty("color", color);
             Files.writeString(FILE, o.toString());
@@ -86,7 +83,7 @@ public final class Badges {
     /** Whether this player has a badge here (your own counts while you share it). */
     public static boolean has(UUID id) {
         class_310 mc = class_310.method_1551();
-        if (mc.field_1724 != null && id.equals(mc.field_1724.method_5667())) return on;
+        if (mc.field_1724 != null && id.equals(mc.field_1724.method_5667())) return consent == 1;
         String server = dev.esscodes.ServerData.currentKey();
         return server != null && server.equals(usersServer) && users.containsKey(id);
     }
@@ -96,7 +93,7 @@ public final class Badges {
         if (id == null || name == null) return name;
         class_310 mc = class_310.method_1551();
         int[] b;
-        if (mc.field_1724 != null && id.equals(mc.field_1724.method_5667())) b = on ? new int[]{symbol, color} : null;
+        if (mc.field_1724 != null && id.equals(mc.field_1724.method_5667())) b = consent == 1 ? new int[]{symbol, color} : null;
         else b = dev.esscodes.ServerData.currentKey() != null && dev.esscodes.ServerData.currentKey().equals(usersServer) ? users.get(id) : null;
         if (b == null) return name;
         // siblings under an empty root, so the badge colour does not spill into the name
@@ -110,21 +107,21 @@ public final class Badges {
         load();
         String server = dev.esscodes.ServerData.currentKey();
         if (mc.field_1724 == null || mc.method_1562() == null || server == null) { wait = 0; return; }
-        if (url.isBlank()) { status = "Add the badge server address"; return; }
-        if (wait-- > 0) return;
-        if (on && !told) {
-            told = true;
-            save();
-            mc.field_1724.method_7353(class_2561.method_43470("[Sixbell] Your badge is shared: your UUID and a hashed server IP are sent to "
-                    + "the badge server. Stop sharing in Right Shift > Settings > Quick."), false);
-            wait = 20 * 10; // time to read it before anything is sent
+        if (consent != 1) {
+            status = "Badges are not turned on";
+            if (consent == 0 && !told) {
+                told = true;
+                mc.field_1724.method_7353(class_2561.method_43470("[Sixbell] Press Right Shift to choose whether to turn on player badges."), false);
+            }
             return;
         }
+        if (url.isBlank()) { status = "Add the badge server address"; return; }
+        if (wait-- > 0) return;
         wait = 20 * 60;
         try {
             byte[] h = MessageDigest.getInstance("SHA-256").digest(server.getBytes(StandardCharsets.UTF_8));
             JsonObject o = new JsonObject();
-            if (on) o.addProperty("uuid", mc.field_1724.method_5667().toString()); // not sharing: only ask for the list
+            o.addProperty("uuid", mc.field_1724.method_5667().toString());
             o.addProperty("server", HexFormat.of().formatHex(h));
             o.addProperty("symbol", symbol);
             o.addProperty("color", color);
