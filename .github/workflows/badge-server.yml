@@ -1,0 +1,33 @@
+name: deploy badge server
+on:
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create the database if needed, then deploy
+        working-directory: server
+        run: |
+          npm install --no-save wrangler@4
+          find_id() { npx wrangler d1 list --json | jq -r '.[] | select(.name=="sixbell-badges") | .uuid'; }
+          ID=$(find_id)
+          if [ -z "$ID" ]; then npx wrangler d1 create sixbell-badges; ID=$(find_id); fi
+          test -n "$ID"
+          cat > wrangler.toml <<CONF
+          name = "sixbell-badges"
+          main = "worker.js"
+          compatibility_date = "2026-01-01"
+          workers_dev = true
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "sixbell-badges"
+          database_id = "$ID"
+          CONF
+          npx wrangler deploy
