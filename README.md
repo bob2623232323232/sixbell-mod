@@ -8,12 +8,13 @@ a 3D armor-trim preview, Discord bot + chat bridge, players, voice chat info and
 - **Custom themes:** *Surprise me*, *Match accent* and clickable colour swatches.
 - **Easy bot setup:** Discord > Bot: *Make bot*, *Paste*, *Invite*, *Video*. The channel box accepts a copied channel link.
 - **Settings > Quick:** the common switches on one page.
-- **Player badges:** see who else uses Sixbell Studios (name tag, tab list, Players tab). Off by default.
+- **Player badges:** see who else uses Sixbell Studios (name tag, tab list, Players tab).
 
 ### Badge server (one time, free)
 1. Cloudflare dashboard > Workers & Pages > create a Worker, paste `server/worker.js`, deploy.
 2. Storage & Databases > D1 > create a database, then bind it to the Worker with the variable name `DB`.
-3. In game: Settings > Quick, paste the Worker address and switch *Show Sixbell badges* on. Friends do the same with the same address.
+3. Put the Worker address in `DEFAULT_URL` in `Badges.java` and build. Everyone with that build sees badges with no setup.
+   Say on your mod page that badges send the player's UUID and a hashed server address. Players can switch them off.
 
 The server trusts whatever UUID it is sent, so treat badges as decoration, not proof.
 
