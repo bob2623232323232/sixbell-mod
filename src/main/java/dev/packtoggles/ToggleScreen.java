@@ -461,10 +461,14 @@ public class ToggleScreen extends class_437 {
 
     // ---------------- navigation geometry ----------------
     /** Ids of the tabs that are switched on, in order. Settings is always on. */
+    private static boolean removed(int i) {
+        return i == T_COMBO || i == T_PLAYERS || i == T_VOICE || i == T_TRAIN || i == T_KEYS;
+    }
+
     private static int[] vis() {
         int[] tmp = new int[TABS.length];
         int n = 0;
-        for (int i = 0; i < TABS.length; i++) if (i == T_SETTINGS || !TabPrefs.isHidden(TABS[i])) tmp[n++] = i;
+        for (int i = 0; i < TABS.length; i++) if (!removed(i) && (i == T_SETTINGS || !TabPrefs.isHidden(TABS[i]))) tmp[n++] = i;
         return Arrays.copyOf(tmp, n);
     }
 
@@ -1841,9 +1845,11 @@ public class ToggleScreen extends class_437 {
             initCustom(y0);
         } else if (setChip == 7) {
             int dw = dispCardW(), rx = cx + dw + 8;
-            for (int k = 0; k < T_SETTINGS; k++) {
+            for (int k = 0, n = 0; k < T_SETTINGS; k++) {
+                if (removed(k)) continue;
+                int row = n++;
                 final String name = TABS[k];
-                int bx = k < 7 ? cx + 6 : rx + 6, by = y0 + 22 + (k % 7) * 18;
+                int bx = row < 7 ? cx + 6 : rx + 6, by = y0 + 22 + (row % 7) * 18;
                 hit("opt" + (60 + k), bx, by, dw - 12, 16, () -> {
                     TabPrefs.toggle(name);
                     method_25426();
@@ -2816,8 +2822,10 @@ public class ToggleScreen extends class_437 {
         card(g, rx, y0, dw, ch);
         bold(g, "Show these tabs", cx + 8, y0 + 7, TEXT);
         bold(g, "More", rx + 8, y0 + 7, TEXT);
-        for (int k = 0; k < T_SETTINGS; k++) {
-            int bx = k < 7 ? cx + 6 : rx + 6, by = y0 + 22 + (k % 7) * 18;
+        for (int k = 0, n = 0; k < T_SETTINGS; k++) {
+                if (removed(k)) continue;
+                int row = n++;
+            int bx = row < 7 ? cx + 6 : rx + 6, by = y0 + 22 + (row % 7) * 18;
             optionRow(g, 60 + k, bx, by, dw - 12, TABS[k], null, !TabPrefs.isHidden(TABS[k]));
         }
         text(g, fit("Settings always stays on.", dw - 16), rx + 8, y0 + 22 + 6 * 18 + 4, muted());
@@ -3599,10 +3607,7 @@ public class ToggleScreen extends class_437 {
                 if (init) {
                     setNum("Green if under usual by (%)", rx + 8, y0 + 100, half, c.ahOverlayMinPct, 1, v -> c.ahOverlayMinPct = v);
                     setNum("Red if over usual by (%)", rx + 8 + half + 6, y0 + 100, half, c.ahOverMinPct, 1, v -> c.ahOverMinPct = v);
-                    setNum("Combo resets after no hit for (ms)", rx + 8, y0 + 32, f, c.comboTimeoutMs, 500, v -> c.comboTimeoutMs = v);
                 }
-                setHead(g, "Combo", rx + 8, y0 + 7);
-                setNote(g, "A combo is hits in a row without a long gap.", rx + 8, y0 + 56, f);
                 setHead(g, "Deal colours", rx + 8, y0 + 76);
                 setNote(g, "Prices come from every listing you see in /ah.", rx + 8, y0 + 124, f);
                 setNote(g, "An item needs 3 sightings before it is coloured.", rx + 8, y0 + 136, f);
@@ -3819,8 +3824,8 @@ public class ToggleScreen extends class_437 {
         setOpt(g, 83, lx + 4, y0 + 76, lw - 8, "Bot connects on join", DiscordBot.autoConnect, () -> { DiscordBot.autoConnect = !DiscordBot.autoConnect; savePrefs(); });
         setHead(g, "Balance check", lx + 8, y0 + 100);
         setSeg(g, "qbm", lx + 8, y0 + 114, f, new String[]{"Auto", "Once", "Off"}, Math.max(0, Math.min(2, c.balMode)), i -> { c.balMode = i; dev.esscodes.Config.save(); });
-        setSeg(g, "qgo", lx + 8, y0 + 140, f, new String[]{"Theme", "Keybinds"}, -1, i -> {
-            if (i == 0) setChip = 1; else setTab(T_KEYS);
+        setSeg(g, "qgo", lx + 8, y0 + 140, f, new String[]{"Theme"}, -1, i -> {
+            setChip = 1;
         });
 
         setHead(g, "Player badge", rx + 8, y0 + 7);
