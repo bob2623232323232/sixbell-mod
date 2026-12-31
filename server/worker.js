@@ -4,7 +4,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default {
   async fetch(request, env) {
     if (request.method !== "POST" || new URL(request.url).pathname !== "/presence")
-      return new Response("Sixbell badge server");
+      return new Response(env.DB ? "Sixbell badge server: ready" : "Sixbell badge server: add a D1 binding called DB");
+    if (!env.DB) return new Response("no database", { status: 500 });
     let b;
     try { b = await request.json(); } catch { return new Response("bad json", { status: 400 }); }
     if (!b || !UUID.test(b.uuid) || !/^[0-9a-f]{64}$/.test(b.server))
