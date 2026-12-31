@@ -3827,6 +3827,7 @@ public class ToggleScreen extends class_437 {
             hit("bno", rx + 8, top + 122, w, 20, () -> { Badges.consent = -1; Badges.save(); method_25426(); });
             return;
         }
+        hit("boff", rx + 8, top + 118, w, 20, () -> { Badges.consent = -1; Badges.save(); method_25426(); });
         hit("bsym", rx + 8, top + 50, w, 18, () -> { Badges.symbol = (Badges.symbol + 1) % Badges.SYMBOLS.length; Badges.save(); });
         hit("bcol", rx + 8, top + 74, w, 18, () -> { Badges.color = (Badges.color + 1) % Badges.COLOR_NAMES.length; Badges.save(); });
     }
@@ -3848,15 +3849,16 @@ public class ToggleScreen extends class_437 {
 
         bold(g, "Your badge", rx + 8, top + 8, TEXT);
         if (Badges.consent != 1) {
-            String[] ask = {"Show others you use the mod?", "Sends your UUID and a hashed", "server address. Once you agree,", "it stays on. No off switch."};
+            String[] ask = {"Badges connect automatically.", "This sends your UUID and a", "hashed server address. You can", "turn it off here any time."};
             for (int i = 0; i < ask.length; i++) text(g, fit(ask[i], w), rx + 8, top + 30 + i * 14, TEXT);
-            chip(g, "byes", new int[]{rx + 8, top + 98, w, 20}, "Agree", 1f, cAccent);
-            chip(g, "bno", new int[]{rx + 8, top + 122, w, 20}, "No thanks", 0f, cAccent);
+            chip(g, "byes", new int[]{rx + 8, top + 98, w, 20}, "OK", 1f, cAccent);
+            chip(g, "bno", new int[]{rx + 8, top + 122, w, 20}, "Turn off", 0f, cAccent);
             return;
         }
         chip(g, "bsym", new int[]{rx + 8, top + 50, w, 18}, "Symbol: " + Badges.SYMBOL_NAMES[Badges.symbol], 0f, cAccent);
         chip(g, "bcol", new int[]{rx + 8, top + 74, w, 18}, "Color: " + Badges.COLOR_NAMES[Badges.color], 0f, cAccent);
         text(g, fit(Badges.status, w), rx + 8, top + 100, muted());
+        chip(g, "boff", new int[]{rx + 8, top + 118, w, 20}, "Turn badge off", 0f, cAccent);
     }
 
     // ---- settings > Quick: the things people change most, on one page ----
@@ -3888,7 +3890,7 @@ public class ToggleScreen extends class_437 {
             chip(g, "qsym", new int[]{rx + 8, y0 + 78, half, 18}, Badges.SYMBOL_NAMES[Badges.symbol], 0f, cAccent);
             chip(g, "qcol", new int[]{rx + 8 + half + 6, y0 + 78, half, 18}, Badges.COLOR_NAMES[Badges.color], 0f, cAccent);
             text(g, fit(Badges.status, f), rx + 8, y0 + 102, muted());
-            setNote(g, "Badges stay on once you agree.", rx + 8, y0 + 118, f);
+            setNote(g, "Turn off on the Badges tab.", rx + 8, y0 + 118, f);
             setNote(g, "Sends your UUID and hashed server.", rx + 8, y0 + 130, f);
         }
     }

@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A badge next to the names of players who also use Sixbell Studios. Asks once first; after that it stays on. Set DEFAULT_URL to
+ * A badge next to the names of players who also use Sixbell Studios. Shows a notice once; after OK it connects automatically until turned off. Set DEFAULT_URL to
  * the address of the small presence server (server/worker.js). Sends your UUID, a hash of the server address and your badge choice.
  */
 public final class Badges {
@@ -111,7 +111,7 @@ public final class Badges {
             status = "Badges are not turned on";
             if (consent == 0 && !told) {
                 told = true;
-                mc.field_1724.method_7353(class_2561.method_43470("[Sixbell] Press Right Shift to choose whether to turn on player badges."), false);
+                mc.field_1724.method_7353(class_2561.method_43470("[Sixbell] Press Right Shift to see the player badge notice (OK or Turn off)."), false);
             }
             return;
         }
