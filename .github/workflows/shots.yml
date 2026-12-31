@@ -18,7 +18,7 @@ jobs:
         with:
           gradle-version: 9.2.1
       - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri
-      - run: mkdir -p run && printf 'guiScale:3\nonboardAccessibility:false\n' > run/options.txt
+      - run: mkdir -p run && printf 'guiScale:4\nonboardAccessibility:false\n' > run/options.txt
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" gradle runClient --no-daemon
       - if: always()
         run: |
