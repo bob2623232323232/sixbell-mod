@@ -19,8 +19,8 @@ public class Shots implements FabricClientGameTest {
             // sample data, so the screenshots are not empty
             ctx.runOnClient(mc -> seed());
             ctx.waitTicks(20);
-            String[] names = {"overview", "team", "auctions", "trims", "discord", "goals", "season", "server", "settings"};
-            int[] ids = {0, 2, 3, 4, 5, 9, 10, 11, 13};
+            String[] names = {"overview", "team", "auctions", "trims", "discord", "goals", "season", "server", "settings", "badges"};
+            int[] ids = {0, 2, 3, 4, 5, 9, 10, 11, 13, 14};
             for (int i = 0; i < ids.length; i++) {
                 int id = ids[i];
                 ctx.setScreen(() -> {

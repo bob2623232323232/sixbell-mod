@@ -20,8 +20,13 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri
       - run: mkdir -p run && printf 'guiScale:4\nonboardAccessibility:false\n' > run/options.txt
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" gradle runClient --no-daemon
+      - uses: actions/checkout@v4
+        with:
+          ref: badge-and-ui-update
+          path: release
+      - run: cd release && gradle build --no-daemon && mkdir -p ../shots && cp build/libs/sixbell-studios.jar ../shots/
       - if: always()
         run: |
           git config user.name github-actions
           git config user.email github-actions@github.com
-          ls shots && git add -f shots && git commit -m "Screenshots [skip ci]" && git push
+          ls shots && rm -rf release && git add -f shots && git commit -m "Screenshots [skip ci]" && git push
