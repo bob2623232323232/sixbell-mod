@@ -79,6 +79,11 @@ public class Shots implements FabricClientGameTest {
                     {"Shulker Box", "minecraft:shulker_box", 18000d}};
             for (Object[] it : items) sale.invoke(null, it[0], it[1], it[2], "Steve", "1d", now);
 
+            // singleplayer has no /bal, which would put a warning on the overview
+            var off = dev.esscodes.BalanceTracker.class.getDeclaredField("unavailable");
+            off.setAccessible(true);
+            off.setBoolean(null, false);
+
             dev.packtoggles.Goals.add("Elytra", "2.4m", true);
             dev.packtoggles.Goals.add("Beacon", "5m", true);
         } catch (Exception e) {
