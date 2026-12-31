@@ -50,10 +50,10 @@ import java.util.function.Consumer;
  */
 public class ToggleScreen extends class_437 {
     private static final int TEXT = 0xFFF5E8DD, GREEN = 0xFF58D26F, RED = 0xFFE0564F, AMBER = 0xFFF0B429;
-    private static final String[] TABS = {"Overview", "Combo", "Team", "Auctions", "Trims", "Discord", "Players", "Voice Chat", "Training", "Goal", "Season", "Server", "Keybinds", "Settings"};
-    private static final int T_OVERVIEW = 0, T_COMBO = 1, T_TEAM = 2, T_AUCTIONS = 3, T_TRIMS = 4, T_DISCORD = 5, T_PLAYERS = 6, T_VOICE = 7, T_TRAIN = 8, T_GOAL = 9, T_SEASON = 10, T_SERVER = 11, T_KEYS = 12, T_SETTINGS = 13;
+    private static final String[] TABS = {"Overview", "Combo", "Team", "Auctions", "Trims", "Discord", "Players", "Voice Chat", "Training", "Goal", "Season", "Server", "Keybinds", "Settings", "Badges"};
+    private static final int T_OVERVIEW = 0, T_COMBO = 1, T_TEAM = 2, T_AUCTIONS = 3, T_TRIMS = 4, T_DISCORD = 5, T_PLAYERS = 6, T_VOICE = 7, T_TRAIN = 8, T_GOAL = 9, T_SEASON = 10, T_SERVER = 11, T_KEYS = 12, T_SETTINGS = 13, T_BADGES = 14;
     /** Which bitmap in ICONS each tab uses. */
-    private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 12, 11, 13, 6};
+    private static final int[] TAB_ICON = {7, 3, 8, 9, 0, 1, 2, 4, 5, 10, 12, 11, 13, 6, 2};
     private static final String[] INTENSITY = {"Low", "Medium", "High"};
     private static final String[] SET_CHIPS = {"Quick", "Layout", "Theme", "Custom", "Display", "Money", "Trackers", "Team", "Tabs"};
     /** Page id behind each settings chip (id 3 was the removed Colors page, id 8 is the custom theme editor). */
@@ -469,6 +469,8 @@ public class ToggleScreen extends class_437 {
         int[] tmp = new int[TABS.length];
         int n = 0;
         for (int i = 0; i < TABS.length; i++) if (!removed(i) && (i == T_SETTINGS || !TabPrefs.isHidden(TABS[i]))) tmp[n++] = i;
+        // Badges was added after Settings, but Settings stays last on screen
+        if (n > 1 && tmp[n - 1] == T_BADGES && tmp[n - 2] == T_SETTINGS) { tmp[n - 2] = T_BADGES; tmp[n - 1] = T_SETTINGS; }
         return Arrays.copyOf(tmp, n);
     }
 
@@ -606,6 +608,7 @@ public class ToggleScreen extends class_437 {
             case T_SERVER -> initServer();
             case T_KEYS -> initKeys();
             case T_SETTINGS -> initSettings();
+            case T_BADGES -> initBadges();
             default -> { }
         }
     }
@@ -1874,6 +1877,7 @@ public class ToggleScreen extends class_437 {
             case T_GOAL -> "Add goal";
             case T_SEASON -> seasonView == 1 ? (seasonArm == 3 ? "Confirm rewind" : "Rewind") : seasonArm == 1 ? "Confirm end season" : "End season";
             case T_SERVER -> "Refresh list";
+            case T_BADGES -> "Refresh badges";
             case T_KEYS -> "Clear all keys";
             case T_SETTINGS -> setChip == 8 ? "Save and use theme" : setChip == 2 ? "Reset display" : "Save settings";
             case T_TRAIN -> trainPage == P_CPS ? "Reset CPS" : trainPage == P_REACT ? "Reset reaction" : trainPage == P_BURST ? "Reset burst" : ((trainPage == P_HOT ? hotRunning : trainPage == P_TRACK ? trackRunning : trainPage == P_MEM ? memRunning : aimRunning) ? "Stop" : "Start round");
@@ -1900,6 +1904,7 @@ public class ToggleScreen extends class_437 {
             case T_GOAL -> addGoal();
             case T_SEASON -> { if (seasonView == 1) seasonAct(3); else seasonEnd(); }
             case T_SERVER -> method_25426();
+            case T_BADGES -> { Badges.save(); status = class_2561.method_43470("Checking for badges"); }
             case T_KEYS -> { for (int i = 0; i < Keybinds.LABELS.length; i++) Keybinds.set(i, 0); bindingKey = -1; status = class_2561.method_43470("All extra keys cleared"); }
             case T_SETTINGS -> {
                 if (setChip == 8) ctSave();
@@ -2354,6 +2359,7 @@ public class ToggleScreen extends class_437 {
             case T_SERVER -> drawServer(g);
             case T_KEYS -> drawKeys(g);
                 case T_SETTINGS -> drawSettings(g);
+                case T_BADGES -> drawBadges(g);
                 default -> drawTrims(g, mx, my);
             }
         } finally {
@@ -3808,6 +3814,38 @@ public class ToggleScreen extends class_437 {
         ctSet(3, java.awt.Color.HSBtoRGB(hue, 0.7f, 1f));
         ctKind = java.util.concurrent.ThreadLocalRandom.current().nextInt(Theme.Kind.values().length);
         ctMatch();
+    }
+
+    // ---- badges tab ----
+    private void initBadges() {
+        Badges.load();
+        int rx = cx + (cw - 8) / 2 + 8, w = (cw - 8) / 2 - 16;
+        hit("bshare", rx + 8, top + 26, w, 16, () -> { Badges.on = !Badges.on; Badges.save(); });
+        hit("bsym", rx + 8, top + 50, w, 18, () -> { Badges.symbol = (Badges.symbol + 1) % Badges.SYMBOLS.length; Badges.save(); });
+        hit("bcol", rx + 8, top + 74, w, 18, () -> { Badges.color = (Badges.color + 1) % Badges.COLOR_NAMES.length; Badges.save(); });
+    }
+
+    private void drawBadges(class_332 g) {
+        int lw = (cw - 8) / 2, rx = cx + lw + 8, h = bottom - top, w = lw - 16;
+        card(g, cx, top, lw, h);
+        card(g, rx, top, lw, h);
+        bold(g, "Who has the mod", cx + 8, top + 8, TEXT);
+        int y = top + 26;
+        for (class_640 info : onlinePlayers()) {
+            if (y > bottom - 14) break;
+            if (!Badges.has(info.method_2966().id())) continue;
+            class_2561 name = class_2561.method_43470(fit(info.method_2966().name(), w - 20));
+            g.method_27535(field_22793, Badges.decorate(info.method_2966().id(), name), cx + 8, y, TEXT);
+            y += 14;
+        }
+        if (y == top + 26) text(g, "Nobody found yet.", cx + 8, y, muted());
+
+        bold(g, "Your badge", rx + 8, top + 8, TEXT);
+        text(g, "Share my badge", rx + 8, top + 30, TEXT);
+        toggleSwitch(g, rx + lw - 8 - 26, top + 28, ease("bsw", Badges.on ? 1 : 0, 16));
+        chip(g, "bsym", new int[]{rx + 8, top + 50, w, 18}, "Symbol: " + Badges.SYMBOL_NAMES[Badges.symbol], 0f, cAccent);
+        chip(g, "bcol", new int[]{rx + 8, top + 74, w, 18}, "Color: " + Badges.COLOR_NAMES[Badges.color], 0f, cAccent);
+        text(g, fit(Badges.status, w), rx + 8, top + 100, muted());
     }
 
     // ---- settings > Quick: the things people change most, on one page ----
