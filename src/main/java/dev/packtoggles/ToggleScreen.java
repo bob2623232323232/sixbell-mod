@@ -150,6 +150,8 @@ public class ToggleScreen extends class_437 {
         super(class_2561.method_43471("screen.packtoggles.title"));
         this.parent = parent;
         loadPrefs();
+        Badges.load();
+        if (Badges.consent == 0) tab = T_BADGES;
         PackTogglesClient.LOG.info("[Sixbell Studios] screen opened: build 3.1.0, layout={}, essential={}", LAYOUTS[layout], ESSENTIAL);
     }
 
@@ -3820,7 +3822,11 @@ public class ToggleScreen extends class_437 {
     private void initBadges() {
         Badges.load();
         int rx = cx + (cw - 8) / 2 + 8, w = (cw - 8) / 2 - 16;
-        hit("bshare", rx + 8, top + 26, w, 16, () -> { Badges.on = !Badges.on; Badges.save(); });
+        if (Badges.consent != 1) {
+            hit("byes", rx + 8, top + 98, w, 20, () -> { Badges.consent = 1; Badges.save(); method_25426(); });
+            hit("bno", rx + 8, top + 122, w, 20, () -> { Badges.consent = -1; Badges.save(); method_25426(); });
+            return;
+        }
         hit("bsym", rx + 8, top + 50, w, 18, () -> { Badges.symbol = (Badges.symbol + 1) % Badges.SYMBOLS.length; Badges.save(); });
         hit("bcol", rx + 8, top + 74, w, 18, () -> { Badges.color = (Badges.color + 1) % Badges.COLOR_NAMES.length; Badges.save(); });
     }
@@ -3841,8 +3847,13 @@ public class ToggleScreen extends class_437 {
         if (y == top + 26) text(g, "Nobody found yet.", cx + 8, y, muted());
 
         bold(g, "Your badge", rx + 8, top + 8, TEXT);
-        text(g, "Share my badge", rx + 8, top + 30, TEXT);
-        toggleSwitch(g, rx + lw - 8 - 26, top + 28, ease("bsw", Badges.on ? 1 : 0, 16));
+        if (Badges.consent != 1) {
+            String[] ask = {"Show others you use the mod?", "Sends your UUID and a hashed", "server address. Once you agree,", "it stays on. No off switch."};
+            for (int i = 0; i < ask.length; i++) text(g, fit(ask[i], w), rx + 8, top + 30 + i * 14, TEXT);
+            chip(g, "byes", new int[]{rx + 8, top + 98, w, 20}, "Agree", 1f, cAccent);
+            chip(g, "bno", new int[]{rx + 8, top + 122, w, 20}, "No thanks", 0f, cAccent);
+            return;
+        }
         chip(g, "bsym", new int[]{rx + 8, top + 50, w, 18}, "Symbol: " + Badges.SYMBOL_NAMES[Badges.symbol], 0f, cAccent);
         chip(g, "bcol", new int[]{rx + 8, top + 74, w, 18}, "Color: " + Badges.COLOR_NAMES[Badges.color], 0f, cAccent);
         text(g, fit(Badges.status, w), rx + 8, top + 100, muted());
@@ -3867,7 +3878,7 @@ public class ToggleScreen extends class_437 {
         });
 
         setHead(g, "Player badge", rx + 8, y0 + 7);
-        setOpt(g, 84, rx + 4, y0 + 22, lw - 8, "Share my badge", Badges.on, () -> { Badges.on = !Badges.on; Badges.save(); });
+        if (!init) text(g, "Set up on the Badges tab", rx + 8, y0 + 27, TEXT);
         if (init) {
             setBox("Badge server address", rx + 8, y0 + 52, f, Badges.url, v -> { Badges.url = v.trim(); Badges.save(); });
             hit("qsym", rx + 8, y0 + 78, half, 18, () -> { Badges.symbol = (Badges.symbol + 1) % Badges.SYMBOLS.length; Badges.save(); });
@@ -3877,8 +3888,8 @@ public class ToggleScreen extends class_437 {
             chip(g, "qsym", new int[]{rx + 8, y0 + 78, half, 18}, Badges.SYMBOL_NAMES[Badges.symbol], 0f, cAccent);
             chip(g, "qcol", new int[]{rx + 8 + half + 6, y0 + 78, half, 18}, Badges.COLOR_NAMES[Badges.color], 0f, cAccent);
             text(g, fit(Badges.status, f), rx + 8, y0 + 102, muted());
-            setNote(g, "You always see other players' badges.", rx + 8, y0 + 118, f);
-            setNote(g, "Sharing sends your UUID to the server.", rx + 8, y0 + 130, f);
+            setNote(g, "Badges stay on once you agree.", rx + 8, y0 + 118, f);
+            setNote(g, "Sends your UUID and hashed server.", rx + 8, y0 + 130, f);
         }
     }
 

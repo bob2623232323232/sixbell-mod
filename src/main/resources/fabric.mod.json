@@ -3,7 +3,7 @@
   "id": "esscodes",
   "version": "${version}",
   "name": "Sixbell Studios",
-  "description": "Sixbell Studios: one panel with money, combo, team and auction-house trackers, armor trim preview, Discord bot and chat bridge, players, voice chat and training.",
+  "description": "One panel with money, team and auction trackers, armor trim preview, goals, a Discord bot and player badges.",
   "authors": [
     "Sixbell Studios"
   ],
