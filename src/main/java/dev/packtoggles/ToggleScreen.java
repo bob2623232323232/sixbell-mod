@@ -379,9 +379,9 @@ public class ToggleScreen extends class_437 {
     }
 
     private static void round(class_332 g, int x, int y, int w, int h, int c) {
-        g.method_25294(x + 2, y, x + w - 2, y + h, c);
-        g.method_25294(x + 1, y + 1, x + w - 1, y + h - 1, c);
-        g.method_25294(x, y + 2, x + w, y + h - 2, c);
+        g.method_25294(x + 1, y, x + w - 1, y + h, c);
+        g.method_25294(x, y + 1, x + 1, y + h - 1, c);
+        g.method_25294(x + w - 1, y + 1, x + w, y + h - 1, c);
     }
 
     private static void disc(class_332 g, int x, int y, int r, int c) {
@@ -2312,21 +2312,17 @@ public class ToggleScreen extends class_437 {
 
         super.method_25394(g, mx, my, partial);
 
-        float pulse = Config.glow ? 0.5f + 0.5f * (float) Math.sin(time * 1.6f) : 0.5f;
-        float gm = glowStrong ? 1.8f : 1f;
-        for (int i = 5; i >= 1; i--) round(g, px - i, py - i, pw + 2 * i, ph + 2 * i, alpha(cAccent, (0.10f + 0.10f * pulse) * gm / i));
-        round(g, px, py, pw, ph, mix(cAccent, cBg, 0.45f));
+        if (Config.glow) {
+            float gm = glowStrong ? 1.8f : 1f;
+            for (int i = 5; i >= 1; i--) round(g, px - i, py - i, pw + 2 * i, ph + 2 * i, alpha(cAccent, 0.15f * gm / i));
+        }
+        round(g, px, py, pw, ph, cLine);
         round(g, px + 1, py + 1, pw - 2, ph - 2, alpha(cBg, STYLE_A[styleIdx]));
 
         g.method_44379(px + 1, py + 1, px + pw - 1, py + ph - 1);
         if (Config.anim) {
             fx.update(adt, theme, pw, ph, Config.intensity);
             fx.draw(g, field_22793, theme, px, py, pw, ph);
-        }
-        int seg = 90, sx = px + (int) ((time * 70) % (pw + seg)) - seg;
-        for (int i = 0; i < seg; i += 2) {
-            int xx = sx + i;
-            if (xx > px && xx < px + pw) g.method_25294(xx, py + 1, xx + 2, py + 2, alpha(cAccent2, (i / (float) seg) * 0.9f));
         }
         g.method_44380();
 
@@ -2393,9 +2389,8 @@ public class ToggleScreen extends class_437 {
     private void drawSidebar(class_332 g, boolean classic) {
         int sbw = classic ? 106 : 38;
         round(g, px + 6, py + 6, sbw, ph - 12, mix(cCard, cBg, 0.3f));
-        disc(g, px + 25, py + 23, 11, alpha(cAccent, 0.25f));
-        disc(g, px + 25, py + 23, 8, cAccent);
-        disc(g, px + 25, py + 23, 4, cAccent2);
+        round(g, px + 16, py + 14, 18, 18, cAccent);
+        bold(g, "S", px + 22, py + 19, lum(cAccent) > 140 ? 0xFF111111 : 0xFFFFFFFF);
         if (classic) bold(g, "Sixbell", px + 42, py + 19, TEXT);
 
         int[] tr = navRect(tab);
@@ -2640,8 +2635,6 @@ public class ToggleScreen extends class_437 {
         boolean on = DiscordBot.isRunning();
         // status header
         card(g, cx, top, cw, 44);
-        float pulse = on ? 0.55f + 0.45f * (float) Math.sin(time * 3f) : 1f;
-        disc(g, cx + 20, top + 22, 7, alpha(on ? GREEN : muted(), 0.18f * pulse));
         disc(g, cx + 20, top + 22, 4, on ? GREEN : muted());
         bold(g, on ? "Bot online" : "Bot offline", cx + 34, top + 10, TEXT);
         int stW2 = Math.max(40, cw - 34 - 12 - 84 - 6 - 92 - 10);
@@ -3841,8 +3834,8 @@ public class ToggleScreen extends class_437 {
             chip(g, "qsym", new int[]{rx + 8, y0 + 78, half, 18}, Badges.SYMBOL_NAMES[Badges.symbol], 0f, cAccent);
             chip(g, "qcol", new int[]{rx + 8 + half + 6, y0 + 78, half, 18}, Badges.COLOR_NAMES[Badges.color], 0f, cAccent);
             text(g, fit(Badges.status, f), rx + 8, y0 + 102, muted());
-            setNote(g, "Sends your UUID and a hashed server", rx + 8, y0 + 118, f);
-            setNote(g, "address to that server while on.", rx + 8, y0 + 130, f);
+            setNote(g, "Only people with this mod see badges.", rx + 8, y0 + 118, f);
+            setNote(g, "Sends your UUID and hashed server IP.", rx + 8, y0 + 130, f);
         }
     }
 
