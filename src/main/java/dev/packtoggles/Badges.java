@@ -83,6 +83,14 @@ public final class Badges {
         wait = 0; // tell the server soon
     }
 
+    /** Whether this player has a badge here (your own counts while you share it). */
+    public static boolean has(UUID id) {
+        class_310 mc = class_310.method_1551();
+        if (mc.field_1724 != null && id.equals(mc.field_1724.method_5667())) return on;
+        String server = dev.esscodes.ServerData.currentKey();
+        return server != null && server.equals(usersServer) && users.containsKey(id);
+    }
+
     /** The name with the badge in front, or the name unchanged. */
     public static class_2561 decorate(UUID id, class_2561 name) {
         if (id == null || name == null) return name;
