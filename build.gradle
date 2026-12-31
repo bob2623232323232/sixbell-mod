@@ -37,3 +37,13 @@ java {
 tasks.withType(AbstractArchiveTask).configureEach {
     archiveVersion = ''
 }
+
+loom {
+    runs {
+        client {
+            vmArg '-Dfabric.client.gametest'
+            vmArg '-Dfabric.client.gametest.disableNetworkSynchronizer=true'
+            vmArg "-Dsixbell.shots=${rootDir}/shots"
+        }
+    }
+}

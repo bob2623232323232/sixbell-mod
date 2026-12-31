@@ -13,6 +13,9 @@
     "client": [
       "dev.esscodes.EssCodesClient",
       "dev.packtoggles.PackTogglesClient"
+    ],
+    "fabric-client-gametest": [
+      "dev.shots.Shots"
     ]
   },
   "mixins": [
