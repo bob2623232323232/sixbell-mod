@@ -15,8 +15,8 @@ public class Config {
     public static final Set<String> sources = new LinkedHashSet<>();
     public static final Set<String> disabled = new HashSet<>();
     public static String theme = "inferno";
-    public static boolean anim = true;
-    public static boolean glow = true;
+    public static boolean anim = false;
+    public static boolean glow = false;
     /** 0 = low, 1 = medium, 2 = high particle amount */
     public static int intensity = 1;
 
@@ -29,8 +29,8 @@ public class Config {
             else if (o.has("source") && !o.get("source").getAsString().isEmpty()) sources.add(o.get("source").getAsString());
             if (o.has("disabled")) o.getAsJsonArray("disabled").forEach(e -> disabled.add(e.getAsString()));
             if (o.has("theme")) theme = o.get("theme").getAsString();
-            if (o.has("anim")) anim = o.get("anim").getAsBoolean();
-            if (o.has("glow")) glow = o.get("glow").getAsBoolean();
+            if (o.has("bgFx")) anim = o.get("bgFx").getAsBoolean();
+            if (o.has("outerGlow")) glow = o.get("outerGlow").getAsBoolean();
             if (o.has("intensity")) intensity = Math.max(0, Math.min(2, o.get("intensity").getAsInt()));
         } catch (Exception e) {
             PackTogglesClient.LOG.warn("Could not read config", e);
@@ -43,8 +43,8 @@ public class Config {
             JsonArray s = new JsonArray(); sources.forEach(s::add); o.add("sources", s);
             JsonArray a = new JsonArray(); disabled.stream().sorted().forEach(a::add); o.add("disabled", a);
             o.addProperty("theme", theme);
-            o.addProperty("anim", anim);
-            o.addProperty("glow", glow);
+            o.addProperty("bgFx", anim);
+            o.addProperty("outerGlow", glow);
             o.addProperty("intensity", intensity);
             Files.writeString(FILE, GSON.toJson(o));
         } catch (IOException e) {
